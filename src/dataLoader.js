@@ -86,12 +86,12 @@ export const DataLoader = {
     // Flows of one product and year. Columns are read by name (docs/overnight/DATA_CONTRACT.md).
     // Reported mode (default) returns `rows` only, exactly as v1. Estimated mode adds `erows`
     // (flows that exist only as estimates, src = "e").
-    async loadFlows(product = STATE.product, year = STATE.year) {
+    async loadFlows(product = STATE.product, year = STATE.year, basis = STATE.basis) {
         const key = `${product}|${year}`;
         // requests made at the same time (the entry page asks for the same file several times) share one fetch
         if (!this._flows[key]) await (this._pending[key] ||= this._fetchFlows(product, year, key));
         const f = this._flows[key];
-        if (STATE.basis !== 'estimated') return f.rows;
+        if (basis !== 'estimated') return f.rows;
         if (!f.both) f.both = f.rows.concat(f.erows);
         return f.both;
     },
@@ -99,18 +99,22 @@ export const DataLoader = {
     async _fetchFlows(product, year, key) {
         try {
             const res = await fetch(`data/flows/${product}/${year}.json`);
-            if (!res.ok) { this._flows[key] = { rows: [], erows: [] }; }
-            else {
-                const js = await res.json();
-                const c = js.cols;
-                // one object literal per row, compiled from the column names: about five times faster than
-                // setting the properties one by one (a question page or a year change decodes 9,000 rows)
-                const obj = rowMaker(c);
-                const rows = js.rows.map(obj);
-                const erows = (js.erows || []).map(r => { const o = obj(r); o.src = 'e'; return o; });
-                if (c.includes('ve')) this._hasEstCols = true;
-                this._flows[key] = { rows, erows };
+            // Failed files must stay retryable. A valid file can have zero rows.
+            if (!res.ok) throw new Error(`Flows unavailable: ${product} ${year} (HTTP ${res.status})`);
+            const js = await res.json();
+            const c = js.cols;
+            const validRows = rows => Array.isArray(rows) && rows.every(row => Array.isArray(row) && row.length === c.length);
+            if (!Array.isArray(c) || !['e','i','v','w'].every(k => c.includes(k)) ||
+                !validRows(js.rows) || (js.erows != null && !validRows(js.erows))) {
+                throw new Error(`Invalid flows: ${product} ${year}`);
             }
+            // one object literal per row, compiled from the column names: about five times faster than
+            // setting the properties one by one (a question page or a year change decodes 9,000 rows)
+            const obj = rowMaker(c);
+            const rows = js.rows.map(obj);
+            const erows = (js.erows || []).map(r => { const o = obj(r); o.src = 'e'; return o; });
+            if (c.includes('ve')) this._hasEstCols = true;
+            this._flows[key] = { rows, erows };
         } finally { delete this._pending[key]; }
     },
 
@@ -133,8 +137,8 @@ export const DataLoader = {
     },
 
     // One sentence on the basis of the numbers, from the data state (footer, CSV).
-    basisSentence() {
-        if (STATE.basis !== 'estimated') return 'Values and weights as reported to UN Comtrade (some weights are UN Comtrade’s own estimates).';
+    basisSentence(basis = STATE.basis) {
+        if (basis !== 'estimated') return 'Values and weights as reported to UN Comtrade (some weights are UN Comtrade’s own estimates).';
         const v = this.valueEstAvailable(), w = this.weightEstAvailable();
         const vs = v ? 'Values: reported, or experimental estimates where marked est.' : 'No value estimates in this build; values are as reported.';
         const ws = w ? 'Weights: reported, or experimental estimates where marked est.' : 'No weight estimates in this build; weights are as reported.';
@@ -176,16 +180,22 @@ export const DataLoader = {
         return lo != null && hi != null ? [lo, hi] : null;
     },
 
-    async loadAllYears(product = STATE.product) {
+    async loadAllYears(product = STATE.product, basis = STATE.basis) {
         const years = this.productYears(product);
-        const res = await Promise.all(years.map(y => this.loadFlows(product, y)));
+        const res = await Promise.all(years.map(y => this.loadFlows(product, y, basis)));
         return Object.fromEntries(years.map((y, k) => [y, res[k]]));
     },
 
     async loadSummary(product = STATE.product) {
         if (this._summary[product]) return this._summary[product];
         const k = `summary|${product}`;
-        const js = await (this._pending[k] ||= fetch(`data/summary/${product}.json`).then(r => r.json()).finally(() => { delete this._pending[k]; }));
+        const js = await (this._pending[k] ||= fetch(`data/summary/${product}.json`).then(async r => {
+            if (!r.ok) throw new Error(`Summary unavailable: ${product} (HTTP ${r.status})`);
+            const data = await r.json();
+            const record = v => v && typeof v === 'object' && !Array.isArray(v);
+            if (!record(data?.economies) || !record(data?.world)) throw new Error(`Invalid summary: ${product}`);
+            return data;
+        }).finally(() => { delete this._pending[k]; }));
         this._summary[product] = js;
         return js;
     },

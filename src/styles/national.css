@@ -1,0 +1,13 @@
+.nat-page{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.nat-page>.br-body,.nat-page>.br-source,.nat-warning{grid-column:1/-1;min-width:0}
+.nat-actions{display:flex;gap:10px 24px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:15px}
+.nat-actions a,.bcv-party-years{color:var(--un-blue-dark);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.nat-actions a{display:inline-flex;align-items:center;min-height:36px}
+.nat-warning{color:var(--caveat);margin:0 0 10px}
+.bcv-party-years{display:inline-block;margin:4px 0 8px;font-size:14px}
+@media(max-width:760px){
+  .nat-page{display:block}
+  .nat-actions{font-size:14px;gap:0 12px;justify-content:space-between}
+  .nat-page:has(.nr) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .nat-actions a{min-height:42px}
+}

@@ -1,0 +1,867 @@
+.country-profile h1,
+.country-profile h2,
+.country-profile h3,
+.country-profile strong,
+.country-profile b {
+    color: var(--un-blue-darkest);
+}
+.country-profile h2,
+.country-profile h3,
+.country-profile p {
+    margin: 0;
+}
+.country-profile h2 {
+    font-size: 23px;
+    line-height: 1.2;
+    letter-spacing: -0.6px;
+}
+.country-profile h3 {
+    font-size: 17px;
+}
+.country-profile small,
+.country-profile .source,
+.country-profile .muted,
+.country-profile footer {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--grey-text);
+}
+.country-profile .source {
+    margin: 5px 0 13px;
+}
+.country-profile .muted {
+    margin: 8px 0 0;
+}
+.country-profile p {
+    margin: 8px 0;
+}
+.country-profile a,
+.country-profile button,
+.country-profile select,
+.country-profile input {
+    font: inherit;
+    color: var(--un-blue-dark);
+    border-radius: 0;
+}
+.country-profile a,
+.country-profile button,
+.country-profile summary {
+    cursor: pointer;
+    text-decoration-color: var(--un-blue-light);
+    text-underline-offset: 3px;
+    font-weight: 600;
+}
+.country-profile a {
+    font-size: 14px;
+}
+.country-profile a:hover {
+    text-decoration-color: currentColor;
+}
+.country-profile button {
+    background: none;
+    border: 0;
+    padding: 0;
+}
+.country-profile button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.country-profile button:enabled:hover {
+    background: var(--unblue-bg);
+}
+.country-profile :focus-visible {
+    outline: 3px solid var(--un-blue);
+    outline-offset: 2px;
+}
+.country-profile select,
+.country-profile input {
+    background: var(--white);
+    border: 1px solid var(--grey-rule);
+    min-height: 36px;
+    padding: 4px 9px;
+    color: var(--grey-dark);
+    font-size: 14px;
+    max-width: 100%;
+}
+.country-profile {
+    width: min(1220px, 94%);
+    margin: auto;
+}
+.country-profile .identity,
+.country-profile .line,
+.country-profile nav,
+.country-profile .year > div,
+.country-profile .actions,
+.country-profile #prf-choose,
+.country-profile .switch {
+    display: flex;
+    align-items: center;
+}
+.country-profile .identity,
+.country-profile .line {
+    justify-content: space-between;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+}
+.country-profile .identity {
+    padding: 22px 0 14px;
+    align-items: end;
+}
+.country-profile .identity > div:first-child {
+    flex: 1;
+    min-width: 0;
+}
+.country-profile .kicker {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--grey-text);
+    letter-spacing: 0.065em;
+    text-transform: uppercase;
+}
+.country-profile #prf-choose {
+    display: inline-flex;
+    vertical-align: middle;
+    gap: 14px;
+    text-align: left;
+    font-weight: 700;
+    font-size: clamp(29px, 3vw, 42px);
+    letter-spacing: -1.2px;
+    line-height: 1.22;
+    color: var(--un-blue-darkest);
+    margin-top: 4px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.country-profile #prf-choose img {
+    width: 40px;
+    border: 1px solid var(--grey-border);
+}
+.country-profile #prf-choose i {
+    height: 12px;
+    width: 12px;
+    border-right: 2px solid;
+    border-bottom: 2px solid;
+    transform: rotate(45deg);
+    margin: 0 5px 5px 0;
+    flex: none;
+}
+.country-profile #prf-iso {
+    color: var(--grey-text);
+    margin-left: 12px;
+}
+.country-profile label {
+    display: block;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--un-blue-darkest);
+}
+.country-profile .year > div {
+    margin-top: 5px;
+}
+.country-profile .year button {
+    width: 40px;
+    height: 38px;
+    border: 1px solid var(--grey-rule);
+    font-size: 20px;
+}
+.country-profile .year select {
+    border-inline: 0;
+    font-size: 16px;
+    min-width: 96px;
+    text-align: center;
+    height: 38px;
+    font-weight: 650;
+}
+.country-profile nav {
+    gap: 24px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--grey-rule);
+    position: sticky;
+    top: 0;
+    background: var(--white);
+    z-index: 3;
+}
+.country-profile nav button {
+    font-size: 14px;
+    border-bottom: 3px solid transparent;
+    min-height: 43px;
+}
+.country-profile nav [aria-current='location'] {
+    border-color: var(--un-blue);
+}
+.country-profile #prf-msg:empty {
+    display: none;
+}
+.country-profile section {
+    padding: 24px 0;
+    scroll-margin-top: 45px;
+    border-bottom: 1px solid var(--grey-rule);
+    min-width: 0;
+}
+.country-profile section:focus {
+    outline: none;
+}
+.country-profile #prf-annual,
+.country-profile .duo,
+.country-profile .split,
+.country-profile .thirds {
+    display: grid;
+    gap: 26px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.country-profile #prf-annual > div + div,
+.country-profile .split > div + div,
+.country-profile .thirds > div + div {
+    padding-left: 26px;
+    border-left: 1px solid var(--grey-border);
+}
+.country-profile #prf-annual > div {
+    min-width: 0;
+}
+.country-profile .original {
+    white-space: nowrap;
+}
+.country-profile .line > .original {
+    background: var(--un-blue-dark);
+    color: var(--white);
+    padding: 8px 12px;
+    text-decoration: none;
+}
+.country-profile .line > .original:hover {
+    background: var(--un-blue-darkest);
+}
+.country-profile table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 14px;
+    text-align: left;
+}
+.country-profile caption {
+    text-align: left;
+    font-weight: 600;
+    color: var(--un-blue-darkest);
+    margin: 0 0 6px;
+}
+.country-profile th,
+.country-profile td {
+    padding: 8px 7px;
+    border-bottom: 1px solid var(--grey-border);
+}
+.country-profile th {
+    font-weight: 600;
+    color: var(--un-blue-darkest);
+}
+.country-profile thead {
+    background: var(--unblue-bg);
+}
+.country-profile tr > :not(:first-child) {
+    text-align: right;
+}
+.country-profile td a {
+    font-size: 15px;
+}
+.country-profile #prf-basel th:first-child {
+    width: 53%;
+}
+.country-profile td {
+    white-space: nowrap;
+}
+.country-profile .actions {
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-top: 14px;
+}
+.country-profile .note,
+.country-profile #prf-msg {
+    border-left: 3px solid var(--un-yellow);
+    padding-left: 10px;
+    font-size: 13px;
+}
+.country-profile .empty {
+    margin: 20px 0;
+    color: var(--grey-text);
+}
+.country-profile .amounts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: 10px;
+    gap: 14px;
+    color: var(--grey-text);
+    font-size: 13px;
+}
+.country-profile .amounts strong,
+.country-profile .split strong {
+    display: block;
+    font-size: clamp(18px, 1.9vw, 25px);
+    letter-spacing: -0.5px;
+    overflow-wrap: anywhere;
+}
+.country-profile .amounts .m {
+    color: var(--un-blue-text);
+}
+.country-profile .trend {
+    display: flex;
+    gap: 1px;
+    border-bottom: 1px solid var(--grey-border);
+}
+.country-profile .trend button {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    border-bottom: 3px solid transparent;
+}
+.country-profile .trend button[aria-pressed='true'] {
+    background: var(--unblue-bg);
+    border-color: var(--un-blue-dark);
+}
+.country-profile .trend small {
+    padding: 3px 0;
+    font-size: 12px;
+    color: var(--un-blue-darkest);
+}
+.country-profile .trend span {
+    height: 55px;
+    position: relative;
+    width: 100%;
+}
+.country-profile .trend .prf-bar:nth-child(2) {
+    border-bottom: 1px solid var(--grey-text);
+}
+.country-profile .trend i {
+    position: absolute;
+    bottom: 0;
+    left: 25%;
+    width: 50%;
+    font-size: 11px;
+    font-style: normal;
+    background: var(--rep-x);
+    line-height: 1;
+}
+.country-profile .trend i:empty {
+    min-height: 1px;
+}
+.country-profile .trend i:not(:empty) {
+    height: auto !important;
+    background: none;
+    color: var(--grey-text);
+    padding: 3px 0;
+}
+.country-profile .trend .prf-bar + .prf-bar i {
+    top: 0;
+    bottom: auto;
+}
+.country-profile .trend .m,
+.country-profile .track .m {
+    background: var(--rep-m);
+}
+.country-profile .trend i.mirror:empty {
+    background-image: repeating-linear-gradient(120deg, transparent 0 3px, rgba(255, 255, 255, 0.65) 3px 5px);
+}
+.country-profile .duo {
+    grid-template-columns: minmax(225px, 27%) minmax(0, 1fr);
+    gap: 38px;
+}
+.country-profile .switch {
+    margin-bottom: 12px;
+}
+.country-profile .switch button {
+    border: 1px solid var(--un-blue-dark);
+    padding: 8px 18px;
+    font-size: 14px;
+}
+.country-profile .switch [aria-pressed='true'] {
+    color: var(--white);
+    background: var(--un-blue-dark);
+}
+.country-profile label select {
+    display: block;
+    margin-top: 5px;
+    width: 100%;
+}
+.country-profile .text {
+    padding: 8px;
+    text-decoration: underline;
+}
+.country-profile .routeplot table {
+    table-layout: fixed;
+    margin-top: 10px;
+}
+.country-profile .routeplot table tr > :first-child {
+    width: 26%;
+}
+.country-profile .routeplot th {
+    overflow-wrap: anywhere;
+}
+.country-profile .cell {
+    display: grid;
+    grid-template-columns: 1fr minmax(88px, auto);
+    gap: 8px;
+    align-items: center;
+}
+.country-profile .track {
+    height: 10px;
+    background: var(--grey-faint);
+}
+.country-profile .track i {
+    display: block;
+    height: 100%;
+    background: var(--rep-x);
+}
+.country-profile .track .m {
+    background: var(--rep-m);
+}
+.country-profile #prf-basel table a {
+    text-decoration-thickness: 1px;
+}
+.country-profile #prf-basel table tr > :not(:first-child) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 440px) {
+    .country-profile #prf-basel table a {
+        font-size: 13px;
+    }
+    .country-profile #prf-basel table {
+        table-layout: fixed;
+    }
+    .country-profile #prf-basel table tr > :first-child {
+        width: 39%;
+    }
+    .country-profile .amounts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.country-profile .split,
+.country-profile .thirds {
+    margin: 14px 0;
+}
+.country-profile .split strong small {
+    display: inline;
+    letter-spacing: 0;
+    font-size: 15px;
+}
+.country-profile .split strong {
+    margin-bottom: 5px;
+}
+.country-profile .split > div {
+    min-width: 0;
+}
+.country-profile .sample td:nth-child(2),
+.country-profile .sample th:nth-child(2) {
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.country-profile .sample tr > :first-child {
+    width: 23%;
+}
+.country-profile .scroll {
+    overflow: auto;
+}
+.country-profile .thirds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.country-profile .thirds a,
+.country-profile #prf-policy .split > div > a {
+    display: inline-block;
+    margin-top: 12px;
+}
+.country-profile ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.country-profile li {
+    padding: 8px 0;
+    border-top: 1px solid var(--grey-border);
+}
+.country-profile #prf-policy label {
+    margin: 12px 0;
+}
+.country-profile footer {
+    padding: 18px 0 40px;
+}
+.country-profile summary {
+    color: var(--un-blue-dark);
+}
+.country-profile dialog {
+    padding: 22px;
+    border: 0;
+    border-top: 4px solid var(--un-blue);
+    width: min(490px, 94vw);
+    color: inherit;
+}
+.country-profile dialog::backdrop {
+    background: color-mix(in srgb, var(--un-blue-darkest) 35%, transparent);
+}
+@media (max-width: 950px) {
+    .country-profile {
+        width: 96%;
+    }
+    .country-profile #prf-annual,
+    .country-profile .split,
+    .country-profile .thirds,
+    .country-profile .duo {
+        gap: 16px;
+    }
+    .country-profile #prf-annual > div + div,
+    .country-profile .split > div + div,
+    .country-profile .thirds > div + div {
+        padding-left: 16px;
+    }
+    .country-profile .cell {
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 3px;
+    }
+    .country-profile nav {
+        gap: 12px;
+    }
+    .country-profile .amounts strong {
+        font-size: 18px;
+    }
+}
+@media (max-width: 780px) {
+    .country-profile {
+        width: calc(100% - 28px);
+    }
+    .country-profile #prf-annual,
+    .country-profile .duo,
+    .country-profile .split,
+    .country-profile .thirds {
+        display: block;
+    }
+    .country-profile #prf-annual > div + div,
+    .country-profile .split > div + div,
+    .country-profile .thirds > div + div {
+        margin-top: 18px;
+        padding: 18px 0 0;
+        border-left: 0;
+        border-top: 1px solid var(--grey-border);
+    }
+    .country-profile .identity {
+        align-items: center;
+        position: sticky;
+        top: 0;
+        background: var(--white);
+        z-index: 4;
+        border-bottom: 1px solid var(--grey-border);
+        padding: 10px 0;
+    }
+    .country-profile #prf-choose {
+        font-size: 24px;
+        gap: 7px;
+        letter-spacing: -0.5px;
+    }
+    .country-profile #prf-choose img {
+        width: 25px;
+    }
+    .country-profile #prf-choose i {
+        width: 9px;
+        height: 9px;
+    }
+    .country-profile #prf-iso,
+    .country-profile .year button {
+        display: none;
+    }
+    .country-profile .year label {
+        font-size: 0;
+    }
+    .country-profile .year label:after {
+        content: 'Year';
+        font-size: 13px;
+    }
+    .country-profile .year select {
+        border: 1px solid var(--grey-rule);
+        min-width: 82px;
+        padding: 3px;
+    }
+    .country-profile nav {
+        position: static;
+        gap: 0 14px;
+        padding: 3px 0;
+    }
+    .country-profile nav button {
+        min-height: 36px;
+        font-size: 13px;
+    }
+    .country-profile section {
+        scroll-margin-top: 110px;
+        padding: 18px 0;
+    }
+    .country-profile h2 {
+        font-size: 20px;
+    }
+    .country-profile table,
+    .country-profile td a,
+    .country-profile th small {
+        font-size: 13px;
+    }
+    .country-profile td,
+    .country-profile th {
+        padding: 7px 4px;
+    }
+    .country-profile #prf-basel th:first-child {
+        width: 42%;
+    }
+    .country-profile #prf-basel td {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .country-profile .sample {
+        min-width: 550px;
+    }
+    .country-profile .trend small {
+        font-size: 11px;
+    }
+    .country-profile .routeplot {
+        margin-top: 18px;
+    }
+    .country-profile .routeplot td {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .country-profile .routeplot table tr > :first-child {
+        width: 28%;
+    }
+    .country-profile #prf-product {
+        max-width: 100%;
+    }
+    .country-profile .kicker {
+        font-size: 11px;
+    }
+    .country-profile dialog {
+        padding: 14px;
+    }
+    .country-profile .line > .original {
+        font-size: 13px;
+        padding: 7px 8px;
+    }
+}
+@media (max-width: 620px) {
+    .country-profile .sample {
+        min-width: 0;
+        display: block;
+    }
+    .country-profile .sample tbody {
+        display: block;
+    }
+    .country-profile .sample thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .country-profile .sample tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--grey-border);
+    }
+    .country-profile .sample tr > :first-child {
+        width: auto;
+    }
+    .country-profile .sample tr > * {
+        border: none;
+        padding-inline: 0;
+    }
+    .country-profile .sample tr td:nth-child(2) {
+        grid-column: 1/-1;
+        grid-row: 2;
+    }
+    .country-profile .sample tr td:nth-child(2):before {
+        content: 'Reported description · ';
+        color: var(--grey-text);
+    }
+    .country-profile .sample tr td:nth-child(3):after {
+        content: ' t';
+    }
+    .country-profile .sample tr td:last-child {
+        grid-column: 1/-1;
+        display: flex;
+        justify-content: space-between;
+    }
+    .country-profile .source {
+        overflow-wrap: anywhere;
+    }
+}
+@media (max-width: 370px) {
+    .country-profile .trend small {
+        font-size: 10px;
+    }
+    .country-profile #prf-choose img {
+        display: none;
+    }
+    .country-profile .amounts {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+
+.country-profile {
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.42;
+    color: var(--grey-dark);
+    font-variant-numeric: tabular-nums;
+}
+.country-profile [hidden] {
+    display: none !important;
+}
+.country-profile .kicker {
+    margin: 0;
+}
+.country-profile .prf-return {
+    margin-right: 12px;
+    align-self: center;
+}
+.country-profile #prf-product {
+    width: min(100%, 230px);
+    text-overflow: ellipsis;
+}
+.country-profile .note {
+    margin-top: 10px;
+}
+.country-profile dialog {
+    margin: auto;
+}
+.country-profile dialog .profile-search {
+    margin-top: 16px;
+}
+.country-profile dialog .profile-search label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+}
+.country-profile dialog .profile-search ul {
+    margin-top: 5px;
+    min-height: min(47dvh, 360px);
+}
+.country-profile .switch button[aria-pressed='true']:hover {
+    background: var(--un-blue-darkest);
+}
+.country-profile .switch button[aria-pressed='false'] {
+    color: var(--un-blue-dark);
+}
+.country-profile .trend button {
+    outline-offset: -2px;
+}
+.country-profile .trend i:empty {
+    min-height: 2px;
+}
+.country-profile nav button {
+    text-align: left;
+}
+.country-profile section {
+    scroll-margin-top: 52px;
+}
+.country-profile #comparison-h:focus {
+    outline: none;
+}
+@media (max-width: 780px) {
+    .country-profile .prf-return {
+        order: -1;
+        flex-basis: 100%;
+        font-size: 13px;
+    }
+    .country-profile section {
+        scroll-margin-top: 125px;
+    }
+    .country-profile .identity {
+        align-items: center;
+    }
+    .country-profile #prf-choose span {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+}
+
+.country-profile .split-hs button[data-year='2022'] {
+    border-left: 1px dashed var(--grey-rule);
+}
+.country-profile .read-wrap .read-term {
+    font: inherit;
+    color: var(--un-blue-dark);
+    border-bottom: 1px dashed currentColor;
+}
+.country-profile .mobile-home {
+    display: none;
+}
+@media (max-width: 780px) {
+    .country-profile .mobile-home {
+        display: inline;
+    }
+    .country-profile .identity .prf-return {
+        order: 0;
+        flex-basis: auto;
+        align-self: flex-end;
+        margin: 0 0 8px;
+        font-size: 12px;
+    }
+    .country-profile .identity .prf-return:not(.mobile-home) {
+        order: -1;
+        flex-basis: 100%;
+        margin: 0;
+    }
+}
+@media (max-width: 370px) {
+    .country-profile #prf-basel td a {
+        font-size: 12px;
+    }
+}
+
+.country-profile .trend .prf-mini {
+    height: 19px;
+    font-size: 11px;
+    line-height: 19px;
+    white-space: nowrap;
+    color: var(--grey-dark);
+    font-weight: 500;
+}
+.country-profile .trend .prf-axis {
+    margin-top: 19px;
+    font-size: 12px;
+}
+.country-profile .trend .prf-axis b {
+    height: 55px;
+    display: flex;
+    align-items: center;
+    padding-right: 7px;
+}
+.country-profile .trend .prf-axis b:first-child {
+    border-bottom: 1px solid var(--grey-text);
+}
+.country-profile .trend .prf-axis b:last-child {
+    color: var(--un-blue-text);
+}
+.country-profile #prf-trade {
+    container-type: inline-size;
+}
+@container (max-width:510px) {
+    .country-profile .trend .prf-mini {
+        display: none;
+    }
+    .country-profile .trend .prf-axis {
+        margin-top: 0;
+    }
+}
+@container (max-width:348px) {
+    .country-profile .trend .prf-axis {
+        font-size: 10px;
+    }
+    .country-profile .trend .prf-axis b {
+        padding-right: 2px;
+    }
+    .country-profile .trend small {
+        font-size: 10px;
+    }
+}

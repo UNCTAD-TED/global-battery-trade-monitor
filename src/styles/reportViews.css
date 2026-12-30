@@ -1,0 +1,105 @@
+/* Local report tabs. The masthead switches sections. On narrow screens the
+   cross-links remain visible here as well, outside the collapsed menu. */
+.br-nav{display:flex;align-items:center;gap:0 16px;flex-wrap:wrap;max-width:1260px;margin:0 auto;padding:0 20px;border-bottom:1px solid var(--grey-border);font-size:14px}
+.br-nav strong{color:var(--grey-text);font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+.br-nav-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 2px;background:none;border:0;border-radius:0;font:inherit;font-size:16px;font-weight:700;color:var(--un-blue-dark);cursor:pointer;text-align:left;max-width:100%}
+.br-nav-toggle:hover .br-nav-current{text-decoration:underline;text-underline-offset:4px}
+.br-nav-toggle:focus-visible,.br-nav-panel a:focus-visible{outline:2px solid var(--un-blue);outline-offset:2px}
+.br-nav-current{border-bottom:2px solid var(--un-blue);padding-block:2px;min-width:0;overflow-wrap:anywhere}
+.br-nav-chev{width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);flex:none;transition:transform .15s}
+.br-nav.is-open .br-nav-chev{transform:translateY(1px) rotate(-135deg)}
+.br-nav-panel{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:0 40px;margin:0 -20px;padding:10px 20px 12px;border-top:1px solid var(--grey-border);background:#fff;max-height:min(60vh,420px);overflow-y:auto}
+.br-nav-panel[hidden]{display:none}
+.br-nav-group{display:flex;flex-direction:column;min-width:180px;flex:0 1 auto}
+.br-nav-h{padding:4px 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--grey-text);border-bottom:1px solid var(--grey-border);margin-bottom:2px}
+.br-nav-panel a{display:block;padding:7px 0 7px 10px;margin-left:-2px;color:var(--un-blue-text);font-weight:600;text-decoration:none;border-left:3px solid transparent}
+.br-nav-panel a:hover,.br-nav-panel [aria-current]{color:var(--un-blue-dark);border-left-color:var(--un-blue)}
+@media(max-width:920px){
+  .br-nav{font-size:14px;padding:0 12px;gap:0 12px}
+  .br-nav-panel{margin:0 -12px;padding:8px 12px 10px;gap:6px 0;flex-direction:column;flex-wrap:nowrap}
+  .br-nav-group{min-width:0}
+  .br-nav-panel a{min-height:40px;display:flex;align-items:center;padding-block:4px}
+}
+@media(max-height:480px){.br-nav-toggle{min-height:38px}.br-nav-panel{max-height:55vh}}
+@media(min-width:901px) and (max-height:650px){.br-nav-toggle{min-height:34px}}
+/* Basel report switcher. Opening it must not move a selected result. */
+.br-main-nav{position:relative;flex-wrap:nowrap}
+.br-main-nav.is-open{z-index:30}
+.br-main-nav .br-nav-toggle{flex:none}
+.br-nav-scope{margin-left:auto;min-width:0;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--grey-text)}
+.br-nav-party{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--un-blue-darkest);font-weight:600}
+.br-nav-period,.br-nav-next{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.br-nav-party:not([hidden]) + .br-nav-period{padding-left:12px;border-left:1px solid var(--grey-rule)}
+.br-nav-next{margin-left:6px;color:var(--un-blue-text);font-weight:600;text-underline-offset:3px}
+.br-nav-next:focus-visible{outline:2px solid var(--un-blue-dark);outline-offset:2px}
+.br-main-nav .br-nav-panel:not([hidden]){
+ position:absolute;top:100%;left:0;right:0;margin:0;padding:0 20px 16px;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 30px;
+ box-shadow:var(--pop);max-height:min(70vh,calc(100dvh - 130px));overscroll-behavior:contain;
+}
+.br-main-nav .br-nav-group{min-width:0}
+.br-nav-note{grid-column:1/-1;font-size:14px;line-height:1.4;padding-top:12px;color:var(--grey-text)}
+.br-main-nav .br-nav-panel a{display:block;margin:0;padding:8px 5px 8px 10px;line-height:1.35}
+.br-main-nav .br-nav-panel a:is(:hover,:focus-visible){background:var(--unblue-bg)}
+.br-main-nav .br-nav-panel [aria-current]{background:var(--unblue-bg);border-color:var(--un-blue-dark)}
+.br-nav-hint{display:block;color:var(--grey-text);font-weight:400;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.br-year-change{font-size:14px;line-height:1.4;color:var(--grey-dark);margin:6px 0}
+.br-year-change:empty{display:none}
+.br-retry{min-height:40px;padding:6px 12px;cursor:pointer;font:inherit;color:var(--un-blue-dark);background:var(--white);border:1px solid var(--grey-rule)}
+.br-retry:hover,.br-retry:focus-visible{border-color:var(--un-blue-dark);background:var(--unblue-bg)}
+.br-nav-short{display:none}
+@media(max-width:920px){
+ .br-main-nav .br-nav-panel:not([hidden]){gap:6px 14px;padding:0 12px 12px}
+ .br-main-nav .br-nav-scope{gap:8px;font-size:13px}
+ .br-nav-party:not([hidden]) + .br-nav-period{padding-left:8px}
+}
+@media(max-width:760px){
+ .br-main-nav .br-nav-next{display:none}
+ .br-main-nav .br-nav-panel:not([hidden]){display:block;max-height:calc(100dvh - 116px)}
+ .br-main-nav .br-nav-panel a{display:flex;flex-direction:column;align-items:start;justify-content:center;min-height:44px;padding:4px 6px 4px 9px}
+ .br-main-nav .br-nav-h{margin-top:8px}
+ .br-main-nav .br-nav-hint{display:none}
+ .br-main-nav [data-view=compare] .br-nav-hint{display:block}
+ .br-nav-note{font-size:13px}
+}
+@media(max-width:560px){
+ .br-main-nav > strong,.br-main-nav .br-nav-full{display:none}
+ .br-main-nav .br-nav-short{display:inline}
+ .br-main-nav .br-nav-toggle{font-size:15px}
+}
+/* Keep a small margin below source notes when the report scrolls into view. */
+@media(max-height:650px){#pages:has(.ng-view-issues){scroll-padding-bottom:6px}}
+.br-page{max-width:1260px;margin:auto;padding:18px 20px 40px;font-family:var(--font);color:var(--grey-dark)}
+.br-page h1{font-size:clamp(27px,3vw,38px);color:var(--un-blue-dark);margin:6px 0 16px;line-height:1.15;letter-spacing:-.025em}
+.br-page h1:focus{outline:none}
+.br-national{padding-top:14px}
+.br-national h1{margin:0 0 8px}
+.br-national :is(.bfa-select,.bfa-search,.bfa-btn,.btr-select,.btr-btn){border-radius:0;min-height:39px}
+.br-national :is(.btr-csv,.bfa-csv,.bfa-clear,.btr-reset):enabled,.bc .bc-csv:enabled{
+ color:var(--un-blue-dark);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding-inline:2px
+}
+.br-national :is(.bfa-csv,.btr-csv,.bfa-clear,.btr-reset):enabled:hover,.bc .bc-csv:enabled:hover{color:var(--un-blue-text);background:none}
+.br-national :is(.bfa-intro,.btr-intro,.bfa-lead){color:var(--grey-dark);margin-bottom:10px;max-width:110ch}
+@media(max-width:600px){
+ .br-national :is(.bfa-select,.bfa-search,.bfa-btn,.btr-select,.btr-btn){min-height:42px}
+ .br-national :is(.bfa-lead,.btr-intro){font-size:15px}
+}
+.br-source{border-top:1px solid var(--grey-border);margin-top:18px;padding-top:14px;font-size:13px;color:var(--grey-text);line-height:1.6}
+.br-source a{color:var(--un-blue-text)}
+.br-ref{font-size:14px;line-height:1.55;max-width:90ch;margin-top:16px}
+.br-ref summary{font-weight:600;color:var(--un-blue-dark);cursor:pointer}
+.br-ref p{margin:10px 0}
+.br-ref a{color:var(--un-blue-text)}
+@media(max-width:920px){
+  .br-page{padding:14px 12px 32px}
+  .br-page input,.br-page select{font-size:16px}
+}
+
+
+@media(min-width:921px) and (max-width:1050px){
+  html:not(.phone) body[data-layer=compare] #main-header .header-title{padding:8px 14px;gap:8px}
+  html:not(.phone) body[data-layer=compare] #main-header .header-actions{width:auto}
+  html:not(.phone) body[data-layer=compare] #main-header :is(.header-actions,.mode-tabs){gap:11px}
+  html:not(.phone) body[data-layer=compare] #main-header .hdr-title{font-size:16px}
+  html:not(.phone) body[data-layer=compare] #main-header .header-actions .btn-line{font-size:13px}
+}

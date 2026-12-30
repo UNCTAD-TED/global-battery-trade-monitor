@@ -57,6 +57,7 @@ p{margin:0}
 .search-list li.none{color:var(--grey-text);cursor:default}
 .hdr-icon{display:none}
 body:not([data-layer="explore"]) .hdr-explore{display:none}
+body[data-layer="compare"] :is(#kpi-bar,#explorer,#map-footer,#tabbar),
 body[data-layer="home"] #kpi-bar,body[data-layer="home"] #explorer,body[data-layer="home"] #map-footer,body[data-layer="home"] #tabbar,
 body[data-layer="q"] #kpi-bar,body[data-layer="q"] #explorer,body[data-layer="q"] #map-footer,body[data-layer="q"] #tabbar{display:none!important}
 body.story-open .hdr-search{visibility:hidden}
@@ -411,6 +412,7 @@ html.phone .cp-lead{font-size:15px}
 .gv-sum b{color:var(--un-blue-dark)}
 .gv-rule{font-size:11.5px;color:var(--grey-text);margin-top:3px}
 .gv-tools{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+.gv-basel{font-size:13px;color:var(--un-blue-text);text-underline-offset:3px;padding:4px 0}
 .gv-sort{display:flex}
 .gv-sort .btn-toggle{font-size:12.5px;padding:4px 7px 6px;background-position:7px 100%}
 .gv-sort .btn-toggle.active{background-size:calc(100% - 14px) 2px}
@@ -540,14 +542,19 @@ button.icon[aria-pressed="true"]{padding:0}
 .vp-list{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5}
 .vp-list li{margin:3px 0}
 /* methodology */
-.methodology-card{width:min(880px,92vw)}
-.method-body h3,.method-body .method-section-title{font-size:14px;font-weight:700;color:var(--un-blue-dark);margin:18px 0 4px}
-.method-body h4.method-section-title,.method-body h5.method-section-title{font-size:13px;color:var(--grey-dark)}
-.method-note,.method-list li{font-size:12.5px;line-height:1.55;margin:5px 0}
-.method-list{padding-left:20px;margin:4px 0}
-.method-table{font-size:12px}
-.method-table td{white-space:normal;vertical-align:top}
-.method-body code{font-size:11.5px;background:var(--grey-faint);padding:0 3px;border-radius:2px}
+.modal-card.methodology-card{width:min(820px,92vw);border-radius:0;box-shadow:none;border-bottom:0}
+.methodology-card .modal-title{color:var(--un-blue-darkest);font-size:clamp(18px,3vw,23px);font-weight:700}
+.methodology-card .btn-close{font-size:15px;min-height:40px;text-decoration:underline;text-underline-offset:4px}
+.method-body{overscroll-behavior:contain;overflow-wrap:anywhere}
+.method-body .method-section-title{font-size:20px;font-weight:700;line-height:1.25;color:var(--un-blue-darkest);margin:24px 0 10px}
+.method-body h4.method-section-title,.method-body h5.method-section-title{font-size:17px;color:var(--un-blue-dark)}
+.method-note,.method-list li{font-size:15px;line-height:1.5;margin:8px 0}
+.method-list{padding-left:20px;margin:6px 0;list-style:disc}
+ol.method-list{list-style:decimal}
+.method-list li::marker{color:var(--un-blue-dark)}
+.method-body .method-table{font-size:14px;width:100%}
+.method-table :is(th,td){white-space:normal;vertical-align:top}
+.method-body code{font-size:.93em}
 
 /* ── loader ── */
 #loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--unblue-bg-alt);z-index:300;gap:14px}
@@ -726,24 +733,34 @@ ol.tl li{display:grid;grid-template-columns:96px 1fr;gap:8px;font-size:12.5px;li
 .pg-h1{font-size:40px;line-height:1.08;font-weight:800;letter-spacing:-.022em;color:var(--black);margin:0 0 10px}
 .pg-lede{font-size:16px;line-height:1.5;color:var(--grey-dark);margin:0 0 30px;max-width:44em}
 /* the questions: one row of blocks set apart by hairlines, no cards */
-.q-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--grey-border);border-bottom:1px solid var(--grey-border)}
-.q-item{min-width:0;border-left:1px solid var(--grey-border)}
-.q-item:first-child{border-left:0}
-.q-block{display:flex;flex-direction:column;gap:10px;height:100%;padding:20px 20px 18px;color:inherit;text-decoration:none;transition:background .15s}
-.q-item:first-child .q-block{padding-left:0}
-.q-block:hover{background:var(--unblue-bg)}
-.q-block:focus-visible{outline:2px solid var(--un-blue);outline-offset:-2px}
-.q-title{font-size:17px;line-height:1.25;font-weight:800;letter-spacing:-.01em;margin:0;color:var(--grey-dark);transition:color .15s}
-.q-block:hover .q-title{color:var(--un-blue-text)}
-.q-answer{font-size:13px;line-height:1.45;color:var(--grey-dark);margin:0;min-height:5.8em}
-.q-answer b{color:var(--un-blue-dark);font-weight:800}
-.q-thumb{display:block;height:74px;margin-top:auto}
+/* Trade in detail. Use the same reading order with four or five questions. */
+.q-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(36px,4vw,62px);border-bottom:1px solid var(--grey-border)}
+.q-item{min-width:0;border-top:1px solid var(--grey-border)}
+.q-item:last-child:nth-child(odd){grid-column:1/-1}
+.q-block{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto 1fr;gap:10px 22px;height:100%;padding:22px 0;color:inherit;text-decoration:none}
+.q-block:focus-visible{outline:2px solid var(--un-blue);outline-offset:4px}
+.q-title{font-size:19px;line-height:1.25;font-weight:700;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.q-answer{font-size:14px;line-height:1.45;color:var(--grey-dark);margin:0;text-wrap:pretty}
+.q-answer span{display:block;font-size:13px;color:var(--grey-text);margin-top:7px}
+.q-thumb{display:block;grid-column:2;grid-row:1/4;min-width:0}
 .q-thumb svg{display:block;overflow:visible}
-.q-thumb-map{position:relative;height:96px}
-.q-thumb-map svg{position:absolute;inset:0;width:100%;height:100%}
-.q-thumb .q-tl{font-size:10px;fill:var(--grey-text)}
-.q-go{font-size:13px;font-weight:600;color:var(--un-blue-dark)}
-.q-block:hover .q-go{color:var(--un-blue-text);text-decoration:underline;text-underline-offset:3px}
+.q-thumb .q-tl{font-size:12px;fill:var(--grey-text)}
+.q-unit{display:block;font-size:13px;font-weight:600;color:var(--grey-text);line-height:1.4}
+.q-stat{position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:5px;font-size:14px;line-height:1.3;color:var(--un-blue-darkest);margin-top:10px;padding-bottom:7px}
+.q-stat b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.q-stat i,.q-stat::before{position:absolute;bottom:0;left:0;height:4px;background:var(--un-blue-text)}
+.q-stat::before{content:"";width:100%;background:var(--un-blue-lightest)}
+.q-go{font-size:14px;font-weight:600;color:var(--un-blue-dark);align-self:end;text-decoration:underline;text-underline-offset:4px}
+.q-block:hover .q-go{color:var(--un-blue-text)}
+@media(max-width:1160px){
+  .q-grid{grid-template-columns:1fr}
+  .q-block{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5%}
+}
+@media(max-width:640px){
+  .q-block{display:flex;flex-direction:column;padding:19px 0;gap:12px}
+  .q-go{align-self:start;margin-top:4px}
+  .q-title{font-size:18px}
+}
 .pg-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px;padding:22px 0 18px;border-bottom:1px solid var(--grey-border)}
 .pg-way{display:flex;flex-direction:column;gap:3px;color:inherit;text-decoration:none;min-width:0}
 .pg-way b{font-size:15px;font-weight:700;color:var(--un-blue-dark)}
@@ -798,7 +815,7 @@ a.btn-solid{display:inline-block;text-decoration:none}
 .qp-nav{display:flex;justify-content:space-between;align-items:center;gap:8px 20px;flex-wrap:wrap;padding:12px 28px 16px;border-top:1px solid var(--grey-border)}
 .qp-nav .btn-line{text-decoration:none;font-size:13px}
 .qp-nav .btn-line:hover{text-decoration:underline}
-@media (max-width:1250px){.q-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.q-item:nth-child(4){border-left:0}.q-item:nth-child(n+4){border-top:1px solid var(--grey-border)}.q-item:nth-child(4) .q-block{padding-left:0}}
+
 
 /* ── narrow windows (desk): stack and scroll ── */
 @media (max-width:1050px){
@@ -911,12 +928,6 @@ html.phone .pg-in{padding:20px 16px 24px}
 html.phone .pg-home .pg-in{min-height:0;display:block}
 html.phone .pg-h1{font-size:28px}
 html.phone .pg-lede{font-size:15px;margin-bottom:18px}
-html.phone .q-grid{grid-template-columns:1fr}
-html.phone .q-item{border-left:0;border-top:1px solid var(--grey-border)}
-html.phone .q-item:first-child{border-top:0}
-html.phone .q-block,html.phone .q-item .q-block{padding:16px 0}
-html.phone .q-title{font-size:18px}
-html.phone .q-answer{font-size:14.5px;min-height:0}
 html.phone .pg-ways{grid-template-columns:1fr;gap:16px}
 html.phone .pg-way b{font-size:16px}
 html.phone .pg-find .search input{font-size:16px;max-width:none;padding:10px 2px}

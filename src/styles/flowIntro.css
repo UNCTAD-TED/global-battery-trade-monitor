@@ -1,0 +1,113 @@
+/* Home: a single paired report, followed by the questions. */
+.flow-intro {
+  color:var(--white);
+  background:radial-gradient(ellipse at 73% 42%,var(--intro-sea),var(--intro-ocean) 52%,var(--intro-deep));
+}
+.fi-wrap {
+  max-width:1360px; margin:auto; padding:24px 32px 26px;
+  display:grid; grid-template-columns: minmax(420px, 37%) 1fr; gap:4%; align-items:center;
+}
+.fi-copy {min-width:0}
+.fi-meta {color:var(--intro-cyan);font-size:14px;font-weight:600}
+.fi-meta span {color:var(--intro-text);font-weight:400;border-left:1px solid var(--intro-line);padding-left:12px;margin-left:9px}
+.flow-intro .fi-title {font-size:clamp(32px,2.82vw,39px);line-height:1.15;color:inherit;letter-spacing:-.04em;margin:8px 0 14px}
+.fi-switch {display:flex;justify-content:space-between;gap:5px;border-bottom:1px solid var(--intro-line);min-height:40px}
+.fi-switch button {
+  background:none;color:var(--intro-text);padding:9px 0 10px;border:0;border-bottom:3px solid transparent;
+  font-size:13px;font-weight:600;cursor:pointer;margin-bottom:-1px;
+}
+.fi-switch button:hover,.fi-switch button[aria-pressed=true]{color:var(--white);border-color:var(--intro-gold)}
+.flow-intro :focus-visible:not(.fi-title){outline-color:var(--intro-gold);outline-offset:3px}
+.fi-data {min-height:150px;margin:14px 0 18px}
+.fi-gap {font-size:14px;margin:15px 0 0;color:var(--intro-text)}
+.fi-row + .fi-row {margin-top:14px}
+.fi-row > div:first-child {display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+.fi-row span {font-size:14px;color:var(--intro-text)}
+.fi-row b {color:var(--white);font-weight:600}
+.fi-row strong {font-size:26px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fi-track {height:7px;background:var(--intro-sea);margin-top:5px}
+.fi-track i {display:block;height:100%;width:0;background:var(--intro-cyan)}
+.fi-row + .fi-row i {background:var(--intro-gold)}
+.fi-foot,.fi-caption,.fi-open {display:flex;align-items:center}
+.fi-foot {gap:20px}
+.fi-foot > span {font-size:12px;color:var(--intro-text);line-height:1.45}
+.fi-open {gap:14px;background:var(--white);color:var(--un-blue-darkest);padding:10px 16px;font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.fi-open span {font-size:20px;line-height:1}
+.fi-open:hover {background:var(--intro-cyan)}
+.fi-basel {display:inline-block;order:6;margin-top:15px;color:var(--intro-cyan);font-size:15px;font-weight:600;text-underline-offset:4px}
+.fi-basel:hover {color:var(--white)}
+.fi-graphic {min-width:0}
+.fi-graphic svg {display:block;width:100%;overflow:hidden}
+.fi-close .fi-context, .fi-close .fi-caption > span:nth-child(2) {display:none}
+.fi-close .fi-caption > span:first-child::after {content:" · Regional view"}
+.fi-graphic .sphere {fill:var(--intro-sea);stroke:var(--intro-line)}
+.fi-graphic .graticule {stroke:var(--intro-line);opacity:.47}
+.fi-graphic .land,.fi-graphic .economy-point {fill:var(--intro-land)}
+.fi-graphic .border,.fi-graphic .economy-point {stroke:var(--intro-ocean);stroke-width:.65px}
+.fi-graphic .fi-highlight {fill:var(--intro-active)}
+.fi-context path {fill:none;stroke:var(--intro-cyan);stroke-width:1.6;opacity:.6}
+.fi-context circle {fill:var(--intro-cyan)}
+.fi-route {stroke:var(--intro-gold);stroke-width:3.2;fill:none}
+.fi-arrow {fill:var(--intro-gold)}
+.fi-halo {fill:var(--intro-gold);fill-opacity:.25}
+.fi-dot {fill:var(--intro-gold);stroke:var(--intro-deep);stroke-width:1.5px}
+.fi-graphic text {font-size:16px;font-weight:700;paint-order:stroke;stroke:var(--intro-ocean);stroke-width:5px;stroke-linejoin:round;fill:var(--white)}
+.fi-caption {gap:21px;font-size:12px;color:var(--intro-text);padding:4px 2% 0}
+.fi-caption > span::before {content:"";display:inline-block;width:18px;border-top:3px solid var(--intro-gold);margin:0 7px 3px 0}
+.fi-caption > span + span::before {border-color:var(--intro-cyan);border-width:2px}
+.fi-caption a {margin-left:auto;font-size:14px;font-weight:600;text-decoration:none;color:var(--white)}
+.fi-caption a:hover {text-decoration:underline}
+.fi-foot > span {min-height:2.9em}
+.fi-empty :is(.fi-graphic,.fi-switch,.fi-meta,.fi-foot,.fi-basel) {display:none}
+.fi-empty .fi-data button {color:var(--intro-cyan);text-decoration:underline;padding:8px}
+.fi-empty .fi-data {min-height:0}
+.fi-empty .fi-wrap {display:block}
+@media(prefers-reduced-motion:no-preference){
+  .fi-track i {transition:width .48s ease-out}
+  .fi-route {stroke-dasharray:1;animation:fi-draw .72s ease-out}
+}
+@keyframes fi-draw {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+#page-home .pg-in {min-height:0;padding-top:24px;display:block}
+.home-section {font-size:23px;letter-spacing:-.025em;color:var(--un-blue-darkest);margin:0 0 14px}
+.home-section span {font-size:15px;color:var(--grey-text);font-weight:500;letter-spacing:0;margin-left:7px}
+#page-home .q-title {color:var(--un-blue-darkest)}
+#page-home .q-block:hover .q-title {color:var(--un-blue-text)}
+#page-home .q-answer b {color:var(--un-blue-text)}
+@media(max-width:1080px){
+  .fi-wrap {padding:24px;grid-template-columns:390px 1fr;gap:3%}
+  .fi-caption {gap:10px}
+  .fi-caption > span::before {width:12px}
+  .fi-graphic text {font-size:20px}
+  .fi-row span {font-size:13px}
+}
+@media(max-width:900px){
+  .fi-wrap {padding:22px 20px;max-width:640px;grid-template-columns:100%;gap:16px}
+  .fi-copy {display:contents}
+  .fi-meta {order:0}
+  .flow-intro .fi-title {order:1;margin:-10px 0 0;font-size:clamp(25px,7.6vw,36px)}
+  .fi-switch {order:2;margin-top:-10px}
+  .fi-graphic {order:3}
+  .fi-data {order:4;min-height:0;margin:0}
+  .fi-foot {order:5}
+  .fi-basel {margin-top:0;font-size:14px}
+  .fi-row + .fi-row {margin-top:10px}
+  .fi-graphic text {font-size:22px}
+}
+@media(max-width:510px){
+  .fi-wrap {padding:20px 16px;gap:12px}
+  .fi-meta {font-size:13px}
+  .fi-switch {flex-wrap:wrap;gap:0 5px}
+  .fi-switch button {min-height:44px;font-size:12px}
+  .fi-row strong {font-size:22px}
+  .fi-caption {padding:0;font-size:12px;flex-wrap:wrap;gap:6px 12px}
+  .fi-caption a {font-size:13px}
+  .fi-graphic text {font-size:25px}
+  .fi-foot {gap:12px}
+  .fi-open {padding:12px;gap:7px;font-size:13px}
+  .home-section {font-size:19px}
+  .home-section span {font-size:13px}
+}
+@media(max-width:360px){
+  .fi-switch button {width:47%}
+  .fi-foot {flex-wrap:wrap}
+}

@@ -1,0 +1,79 @@
+.country-profile #prf-research { font-size:15px; line-height:1.48; overflow-wrap:anywhere; }
+.country-profile .ev-tabs { display:flex; flex-wrap:wrap; gap:6px 22px; border-bottom:1px solid var(--grey-rule); margin:12px 0 18px; }
+.country-profile .ev-tabs button { padding:7px 0; border-bottom:3px solid transparent; font-size:15px }
+.country-profile .ev-tabs button[aria-pressed=true] { color:var(--un-blue-darkest); border-color:var(--un-blue); }
+.country-profile .ev-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:26px }
+.country-profile .ev-grid.ev-weights { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.country-profile .ev-grid>div+div { border-left:1px solid var(--grey-border);padding-left:24px; }
+.country-profile .ev-grid h3 {margin:4px 0 8px}
+.country-profile .ev-grid select { width:auto; margin-left:6px; }
+.country-profile .ev-grid details { margin:12px 0 }
+.country-profile .ev-grid ul {padding-left:18px}
+.country-profile .ev-grid li {margin-bottom:10px}
+.country-profile .ev-grid a {white-space:normal;}
+.country-profile .ev-scroll {overflow:auto; position:relative; margin:14px 0 10px}
+.country-profile .ev-table {min-width:615px; margin:0; border-collapse:separate; border-spacing:2px; font-size:13px}
+.country-profile .ev-table :is(th,td) {padding:0;border:0;text-align:center;font-variant-numeric:tabular-nums}
+.country-profile .ev-table th:first-child {position:sticky;left:0;background:var(--white);text-align:left;max-width:155px;padding-right:4px;line-height:1.25;z-index:1}
+.country-profile .ev-table thead {background:none}
+.country-profile .ev-table thead th {height:30px}
+.country-profile .ev-table .ev-selected { box-shadow:inset 0 -3px var(--un-blue); }
+.country-profile .ev-table button {width:100%;height:37px;min-width:39px;font-size:13px;color:var(--grey-text); background:var(--grey-faint)}
+.country-profile .ev-table .answer-Yes {background:var(--un-blue-dark);color:var(--white)}
+.country-profile .ev-table .answer-No {background:var(--unblue-bg);color:var(--un-blue-darkest)}
+.country-profile .ev-table button[aria-pressed=true],.country-profile .ev-table button:hover:enabled,.country-profile .ev-table button:focus-visible {box-shadow:inset 0 0 0 3px var(--un-yellow);background:var(--un-blue-darkest);color:var(--white);outline:0}
+.country-profile .ev-reply {color:var(--un-blue-dark);font-size:16px;}
+.country-profile .ev-verbatim {max-height:178px;overflow:auto;border-left:2px solid var(--un-blue-light);padding:0 10px;line-height:1.45;}
+.country-profile .ev-num {font-size:24px; font-variant-numeric:tabular-nums;}
+.country-profile .ev-warn {color:var(--caveat);font-weight:600;}
+.country-profile .ev-detail {margin:10px 0; font-size:14px}
+.country-profile .ev-detail td,.country-profile .ev-detail th {white-space:normal;overflow-wrap:normal}
+.country-profile .ev-weights>div{min-width:0;overflow-x:auto}
+.country-profile .ev-open {text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.country-profile .trend i.reference:empty {background:repeating-linear-gradient(45deg,var(--un-blue-dark) 0 2px,var(--un-blue-lightest) 2px 5px)}
+.country-profile .ev-overview { display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap;margin-top:9px }
+.country-profile .ev-overview small{flex:1 1 210px;}
+@media(min-width:781px) and (max-width:1050px){.country-profile nav {gap:12px}.country-profile nav button {font-size:13px}.country-profile section{scroll-margin-top:86px}}
+@media(max-width:1020px){
+ .country-profile .ev-grid,.country-profile .ev-grid.ev-weights {grid-template-columns:minmax(0,1fr);gap:15px}
+ .country-profile .ev-grid>div+div{border-left:0;border-top:1px solid var(--grey-rule);padding:12px 0 0}
+}
+@media(max-width:580px){
+ .country-profile .ev-tabs {gap:4px 13px}
+ .country-profile .ev-tabs button {font-size:13px}
+ .country-profile .ev-table button{height:42px}
+ .country-profile .ev-grid select{max-width:77%}
+ .country-profile .ev-detail {font-size:12px}
+ .country-profile .ev-detail th,.country-profile .ev-detail td{padding:6px 2px}
+}
+.country-profile .ev-tabs button{min-height:44px}
+.country-profile .ev-scroll {container-type:inline-size;scroll-snap-type:x proximity;scroll-padding-inline-start:110px}
+.country-profile .ev-table {table-layout:fixed;min-width:0;width:100%;border-spacing:0}
+.country-profile .ev-table th:first-child {width:155px}
+.country-profile .ev-table button {border:1px solid var(--white);scroll-margin-block:150px 12px}
+.country-profile .ev-table thead th:not(:first-child){scroll-snap-align:end}
+.country-profile .ev-table button:focus-visible {outline:2px solid var(--un-blue-darkest);outline-offset:-2px;box-shadow:inset 0 0 0 5px var(--un-yellow)}
+.country-profile .ev-jump {display:none}
+.country-profile .ev-right {scroll-margin-top:126px}
+.country-profile .ev-weight-year {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.country-profile .ev-weight-year select {width:auto}
+.country-profile .ev-weight-year label {margin:0;font-size:14px}
+@media(max-width:1020px) {
+ .country-profile .ev-jump {display:inline-block;min-height:40px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+}
+@media(max-width:780px){.country-profile .ev-weight-year{display:none}}
+/* Reserve space for the fixed row label and show only whole years at rest. */
+@container (max-width:610px) {
+ .country-profile .ev-table th:first-child {width:110px}
+ .country-profile .ev-table {--visible:10;width:calc(110px + (100cqw - 110px) * 10 / var(--visible))}
+}
+@container (max-width:549px){.country-profile .ev-table{--visible:9}}
+@container (max-width:505px){.country-profile .ev-table{--visible:8}}
+@container (max-width:461px){.country-profile .ev-table{--visible:7}}
+@container (max-width:417px){.country-profile .ev-table{--visible:6}}
+@container (max-width:373px){.country-profile .ev-table{--visible:5}}
+@container (max-width:329px){.country-profile .ev-table{--visible:4}}
+@container (max-width:285px){.country-profile .ev-table{--visible:3}}
+
+.country-profile .ev-key{display:none}
+.country-profile .ev-grid:has(.ev-table button:focus-visible) .ev-key{display:inline}

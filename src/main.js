@@ -1,7 +1,13 @@
+import { reportedFigure, noProductSplit, tradeCoverage } from './tradeLabels.js';
+import { economyFlag } from './economyFlag.js';
 import './styles/tokens.css';
 import './styles/style.css';
 import './styles/motion.css';
 import './styles/mobile.css';   // phone fixes (docs/design/MOBILE_AUDIT.md), after style.css and motion.css
+import './styles/flowIntro.css';
+import './styles/taskNav.css';
+import { initTaskNav } from './taskNav.js';
+import './styles/tradeDisplay.css';
 import * as d3 from 'd3';
 import { swap, name as vtName, enter, leave } from './transitions.js';
 import { MS, motionOn } from './motion.js';
@@ -10,7 +16,7 @@ import { DataLoader } from './dataLoader.js';
 import { TradeMap } from './map.js';
 import { CorridorList } from './corridorList.js';
 import { MatrixView } from './matrixView.js';
-import { CountryPanel, hhi } from './countryPanel.js';
+import { CountryPanel, hhi, partnerTotals } from './countryPanel.js';
 import { VisibilityPanel } from './visibilityPanel.js';
 import { Story } from './storyMode.js';
 import { GapView } from './gapView.js';
@@ -20,6 +26,9 @@ import { ProductDock, shortLabel } from './productDock.js';
 import { Timeline } from './timeline.js';
 import { TableView } from './tableView.js';
 import { Pages, QUESTIONS } from './pages.js';
+import { initGuide } from './pageGuide.js';
+import { reportSection, reportTitle, reportView } from './reportViews.js';
+import { profileHash } from './profileSearch.js';
 import { Findings, longDate, twoReportsNote, pct as fpct } from './storyFindings.js';
 import { VISIBILITY_TEXT, STORY_CARDS } from './storyData.js';
 
@@ -29,6 +38,19 @@ import { VISIBILITY_TEXT, STORY_CARDS } from './storyData.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nm = iso => STATE.countryNames[iso] || iso;
 const $ = id => document.getElementById(id);
+// A retry belongs to the surface that failed, never to a previous selection.
+function loadError(host, message, retry) {
+    const text = document.createElement('p');
+    text.setAttribute('role','alert');
+    text.textContent = message;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-line';
+    button.textContent = 'Retry';
+    button.onclick = () => { button.disabled = true; retry(); };
+    host.replaceChildren(text, button);
+}
+
 const REGIONS = ['Global', 'Africa', 'Americas', 'Asia', 'Europe', 'Oceania'];
 const VIEWS = [['map', 'Map', 'Directed flows on the map, with the ranked list'], ['matrix', 'Matrix', 'Origin-destination matrix'], ['gap', 'Two reports', 'Exporter’s and importer’s reports of the same flows'], ['table', 'Table', 'The flows in view as a sortable table']];
 const POPS = ['product', 'eco', 'year', 'menu'];   // control bar popovers (docs/design/EXPLORER_V4.md)
@@ -46,26 +68,79 @@ const hsShow = s => String(s || '').replace(/\b(\d{4})(\d{2})\b/g, '$1.$2').repl
 const Hash = {
     read() {
         const p = new URLSearchParams(location.hash.slice(1));
-        const o = {};
-        if (p.get('p')) o.product = p.get('p');
-        if (p.get('y')) o.year = +p.get('y');
-        if (p.get('m')) o.metric = p.get('m');
-        if (p.get('v')) o.view = p.get('v');
-        if (p.get('s')) o.preset = p.get('s');
-        if (p.get('r')) o.region = p.get('r');
-        if (p.get('c')) o.country = p.get('c');
-        if (p.get('n')) o.topN = +p.get('n');
-        if (p.get('b')) o.basis = p.get('b');
-        if (p.get('q')) o.fromQ = p.get('q');     // explorer reached from a question page (breadcrumb)
+        // A shared link is independent of any filters used earlier in this tab.
+        if (!p.has('p')) return {};
+        const o = { ...CONFIG.defaults, region: 'Global', topN: CONFIG.topN.default, basis: 'reported',
+            flowFilters: new Set(Object.keys(CONFIG.flowColors)), corrections: [] };
+        if (DataLoader.product(p.get('p'))) o.product = p.get('p');
+        else o.corrections.push('Product unavailable. Showing ' + shortLabel(o.product) + '.');
+        const years = DataLoader.productYears(o.product);
+        if (!years.includes(o.year)) o.year = years[years.length - 1];
+        if (p.has('y')) {
+            const year = p.get('y');
+            if (/^\d{4}$/.test(year) && years.includes(+year)) o.year = +year;
+            else o.corrections.push((/^\d{4}$/.test(year) ? year : 'Requested year') + ' unavailable for this product. Showing ' + o.year + '.');
+        }
+        if (['weight', 'value'].includes(p.get('m'))) o.metric = p.get('m');
+        if (VIEWS.some(([key]) => key === p.get('v'))) o.view = p.get('v');
+        if (p.get('s') && Object.hasOwn(STATE.meta.presets, p.get('s'))) o.preset = p.get('s');
+        if (REGIONS.includes(p.get('r'))) o.region = p.get('r');
+        if (p.has('c')) {
+            const iso = p.get('c').toUpperCase();
+            if (Object.hasOwn(STATE.eco, iso)) o.country = iso;
+            else o.corrections.push('Economy unavailable. No economy selected.');
+        }
+        const route = p.get('route');
+        if (/^[A-Z]{3}-[A-Z]{3}$/.test(route) && o.view === 'map') {
+            const [from, to] = route.split('-');
+            if (from !== to && STATE.eco[from] && STATE.eco[to]) o.route = [from, to];
+            const back = new URLSearchParams(p.get('comparison') || '');
+            if (o.route && back.get('pair') === route && /^(2022|2023|2024)$/.test(back.get('compare'))) {
+                for (const k of [...back.keys()]) if (!['compare','pair','scope','search','sort'].includes(k)) back.delete(k);
+                o.comparison = back.toString();
+            }
+        }
+        if (CONFIG.topN.options.includes(+p.get('n'))) o.topN = +p.get('n');
+        if (p.has('hide')) {
+            for (const code of p.get('hide').split(',')) o.flowFilters.delete(code);
+        }
+        if (p.get('b') === 'estimated' && DataLoader.estimationAvailable()) o.basis = 'estimated';
+        if (Pages.has(p.get('q'))) o.fromQ = p.get('q');     // explorer reached from a question page (breadcrumb)
         if (p.get('hs')) o.hs = true;             // open the HS-code panel (one-shot)
-        if (p.get('d') === '0') o.side = false;   // details panel closed (v4)
+        o.side = isPhone() || p.get('d') !== '0';
         return o;
+    },
+    showCorrections(h) {
+        $('trade-link-notice')?.remove();
+        if (!h.corrections?.length) return;
+        const box = document.createElement('div');
+        box.id = 'trade-link-notice';
+        box.dataset.selection = [h.product, h.year, h.country].join('|');
+        box.style.cssText = 'position:absolute;z-index:36;top:calc(var(--ctlh,68px) + 6px);left:50%;transform:translateX(-50%);width:min(94%,35rem);display:flex;align-items:center;gap:10px;padding:6px 12px;background:var(--white);color:var(--un-blue-darkest);border:1px solid var(--grey-rule)';
+        const message = document.createElement('span');
+        message.setAttribute('role', 'alert');
+        message.textContent = h.corrections.join(' ');
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.className = 'btn-line';
+        dismiss.textContent = 'Dismiss';
+        dismiss.onclick = () => { box.remove(); $('map-area').focus({preventScroll:true}); };
+        box.append(message, dismiss);
+        $('stage').append(box);
     },
     write() {
         if (Story.isOpen() || Pages.isOpen()) return;   // the story and the question pages keep their own links
+        const notice = $('trade-link-notice');
+        if (notice && notice.dataset.selection !== [STATE.product, STATE.year, STATE.selectedCountry].join('|')) notice.remove();
         const p = new URLSearchParams({ p: STATE.product, y: STATE.year, m: STATE.metric, v: STATE.view, s: STATE.preset });
+        const hidden = Object.keys(CONFIG.flowColors).filter(k => !STATE.flowFilters.has(k));
+        if (hidden.length) p.set('hide', hidden.join(','));
         if (STATE.region !== 'Global') p.set('r', STATE.region);
         if (STATE.selectedCountry) p.set('c', STATE.selectedCountry);
+        if (App._pair && STATE.view === 'map' && !$('arc-modal').classList.contains('hidden')) {
+            p.set('route', App._pair.join('-'));
+            if (App._comparison) p.set('comparison', App._comparison);
+        }
         if (STATE.topN !== CONFIG.topN.default) p.set('n', STATE.topN);
         if (STATE.basis === 'estimated') p.set('b', 'estimated');
         if (App._fromQ) p.set('q', App._fromQ);
@@ -122,8 +197,10 @@ const App = {
         $('loader').classList.add('hidden');
         this._booted = true;   // from now on a change of layer is animated (layerSwap)
         this._armed = !!history.state?.bmLayer;   // a reload keeps the phone's Back marker (syncBack)
-        if (h.country) this.openCountry(h.country);
+        if (h.country) this.openCountry(h.country, h.side);
+        if (h.route && !h.hs && this.layer === 'explore') this.openPair(...h.route, h.comparison);
         if (h.product && h.hs) this.openVisibility();
+        Hash.showCorrections(h);
         this.syncMode();
         document.fonts?.ready?.then(() => { if (this.layer !== 'explore') { this._sized = false; return; } if (this.layoutStage() && !Story.isOpen()) { TradeMap.init(); this.render(); } }).catch(() => {});
     },
@@ -139,10 +216,12 @@ const App = {
             d.classList.toggle('phone', mq.matches);
             d.classList.toggle('land', mq.matches && lq.matches);
             if ([isPhone(), isLand()].join() === was) return;
+            this.toggleMenu(false);   // no menu sheet left open across the layout change
             this.placeControls();
             // a phone turned: portrait has the sheet, landscape the column (the economy or the flow stays open)
             if (sheetMode()) this.setSheet(STATE.selectedCountry || !$('arc-modal').classList.contains('hidden') ? 'half' : 'peek');
-            else { this.sideOpen = true; $('side-body').inert = false; if (isPhone()) this.setSheet('peek'); }
+            else { this.sideOpen = true; this.setSheet('peek'); }
+            this.resetLegend?.();
             if (this.layer === 'explore') { this.layoutStage(); TradeMap.init(); this.render(); } else this._sized = false;
         };
         mq.addEventListener?.('change', changed);
@@ -472,8 +551,8 @@ const App = {
         el.id = 'first-hint';
         el.className = 'first-hint';
         el.setAttribute('role', 'status');
-        el.innerHTML = 'Select an economy or a flow to see its details. <button type="button" aria-label="Close the hint">&times;</button>';
-        $('map-body').appendChild(el);
+        el.innerHTML = 'Select an economy or a flow for details. <button type="button" aria-label="Close the hint">&times;</button>';
+        $('world-panel').after(el);
         const done = () => { try { localStorage.setItem('bm.hint.v4', '1'); } catch { /* no storage */ } el.remove(); this._hintDone = null; };
         this._hintDone = done;   // any way of choosing an economy or a flow (search, list, links) closes it too
         el.querySelector('button').addEventListener('click', done);
@@ -483,6 +562,7 @@ const App = {
 
     // Apply a partial state (from the URL or a card). Keeps values valid.
     applyState(s, keepCountry = true) {
+        if (s.flowFilters) STATE.flowFilters = s.flowFilters;
         if (s.product && DataLoader.product(s.product)) STATE.product = s.product;
         if (s.metric === 'value' || s.metric === 'weight') STATE.metric = s.metric;
         if (s.preset && STATE.meta.presets[s.preset]) STATE.preset = s.preset;
@@ -549,6 +629,7 @@ const App = {
         const eco = STATE.selectedCountry ? nm(STATE.selectedCountry) : STATE.preset !== 'GLOBAL' ? STATE.meta.presets[STATE.preset].label : STATE.region !== 'Global' ? STATE.region : 'All economies';
         $('ctl-eco-v').textContent = eco;
         $('ctl-eco').setAttribute('aria-label', `Economies: ${eco}. Choose the economies`);
+        $('ctl-year').title = isProvisional(STATE.year) ? `${STATE.year} data are provisional` : 'Choose the reporting year';
         $('ctl-year-v').textContent = `${STATE.year}${isProvisional(STATE.year) ? 'ᵖ' : ''}`;
         $('ctl-year').setAttribute('aria-label', `Year: ${STATE.year}${isProvisional(STATE.year) ? ' (provisional)' : ''}. Choose the year`);
         // phone: the one summary button (the product, then the economies, the year and the measure)
@@ -580,7 +661,9 @@ const App = {
 
     // Header links: Story / Explore show which mode is on
     syncMode() {
-        const mode = Story.isOpen() ? 'story' : Pages.isOpen() ? 'home' : 'explore';
+        const mode = Story.isOpen() ? 'story'
+            : this.layer === 'compare' ? reportSection(new URLSearchParams(location.hash.slice(1)))
+            : Pages.isOpen() ? 'home' : 'explore';
         document.querySelectorAll('.mode-tab').forEach(b => {
             const on = b.dataset.mode === mode;
             b.classList.toggle('on', on);
@@ -589,6 +672,18 @@ const App = {
     },
 
     bindEvents() {
+        initTaskNav();
+        initGuide(() => {
+            if (this.layer === 'compare') return reportView(new URLSearchParams(location.hash.slice(1)));
+            if (this.layer === 'explore') {
+                const expanded = sheetMode() ? this._sheet !== 'peek' : this.sideOpen;
+                if (expanded && !$('arc-modal').classList.contains('hidden')) return 'history';
+                if (expanded && STATE.selectedCountry) return 'economy';
+                return STATE.view;
+            }
+            if (this.layer === 'q') return Pages.cur;
+            return this.layer;
+        });
         document.addEventListener('click', (e) => {
             const c = e.target.closest('[data-ctl]');
             if (c && c.tagName === 'BUTTON') { this.onControl(c.dataset.ctl, c.dataset.val); return; }
@@ -603,9 +698,9 @@ const App = {
         document.addEventListener('bm:product', (e) => this.onControl('product', e.detail));
 
         $('panel-close-btn').addEventListener('click', () => this.closeCountry());
-        $('panel-export-btn').addEventListener('click', () => STATE.selectedCountry && CsvExport.country(STATE.selectedCountry));
+        $('panel-export-btn').addEventListener('click', () => this.onAction('csv-country'));
         $('arc-modal-close').addEventListener('click', () => this.closeModal('arc-modal'));
-        $('arc-export-btn').addEventListener('click', () => this._pair && CsvExport.pair(...this._pair));
+        $('arc-export-btn').addEventListener('click', () => this.onAction('csv-pair'));
         $('visibility-modal-close').addEventListener('click', () => this.closeModal('visibility-modal'));
         $('visibility-modal-backdrop').addEventListener('click', () => this.closeModal('visibility-modal'));
         $('methodology-btn').addEventListener('click', () => this.openModal('methodology-modal'));
@@ -627,7 +722,7 @@ const App = {
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
             if (document.activeElement === $('search-input') && !$('search-list').classList.contains('hidden')) return;
-            if (document.documentElement.classList.contains('menu-open')) { this.toggleMenu(false); return; }
+            if (document.documentElement.classList.contains('menu-open')) { this.toggleMenu(false); $('btn-menu').focus({ preventScroll: true }); return; }
             if (this._choose) {   // a dialog opened from the layer closes first, then the layer
                 const m = ['visibility-modal', 'methodology-modal'].filter(id => !$(id).classList.contains('hidden'));
                 if (m.length) m.forEach(id => this.closeModal(id)); else this.closeChoose();
@@ -675,7 +770,7 @@ const App = {
         // KPI definitions: a real tooltip on hover and keyboard focus
         const kpiTip = (e) => {
             const it = e.target.closest?.('.kpi-item[data-tip]');
-            if (!it) return;
+            if (!it || (e.type === 'mouseover' && (touchHover(e) || !it.matches(':hover')))) return;
             const r = it.getBoundingClientRect();
             this.showTooltip({ clientX: r.left - 14, clientY: r.bottom - 8 }, `<div class="tt-title">${it.querySelector('.kpi-label').textContent}</div><div class="tt-note">${esc(it.dataset.tip)}</div>`);
         };
@@ -701,12 +796,19 @@ const App = {
         };
         $('legend-fold').addEventListener('click', () => fold(!$('legend-panel').classList.contains('min')));
         $('legend-panel').querySelector('.lg-t').addEventListener('click', () => fold(false));
-        // folded where the map is small (as in the Non-plastic dashboard)
-        if (isPhone() || window.innerHeight < 760) fold(true);
+        // Re-evaluate on a layout change, preserving manual choices within each layout.
+        const compactLegend = window.matchMedia('(max-height: 759px), (max-width: 1020px)');
+        this.resetLegend = () => fold(isPhone() || compactLegend.matches);
+        compactLegend.addEventListener('change', this.resetLegend);
+        this.resetLegend();
 
         // phone: menu and tab bar
         $('btn-menu').addEventListener('click', () => this.toggleMenu(!document.documentElement.classList.contains('menu-open')));
-        $('header-actions').addEventListener('click', (e) => { if (e.target.closest('button[data-act], button[data-mode]') && isPhone()) this.toggleMenu(false); });
+        $('header-actions').addEventListener('click', (e) => { if (e.target.closest('button[data-act], .mode-tab') && isPhone()) this.toggleMenu(false); });
+        // the open phone menu closes on a press or focus outside the header (a keyboard resize does not close it)
+        const menuOpen = () => document.documentElement.classList.contains('menu-open');
+        document.addEventListener('pointerdown', (e) => { if (menuOpen() && !$('main-header').contains(e.target)) this.toggleMenu(false); });
+        document.addEventListener('focusin', (e) => { if (menuOpen() && !$('main-header').contains(e.target)) this.toggleMenu(false); });
         $('tabbar').addEventListener('click', (e) => {
             const b = e.target.closest('button');
             if (!b) return;
@@ -739,7 +841,7 @@ const App = {
     layerSwap(to, fn, o = {}) {
         const from = this.layer;
         if (!this._booted || !from) return Promise.resolve(fn());
-        const D = { home: 0, q: 1, story: 2, explore: 3 };
+        const D = { home: 0, q: 1, compare: 1, story: 2, explore: 3 };
         const kind = D[to] > D[from] ? 'deeper' : D[to] < D[from] ? 'back' : 'page';
         let dir = 0;
         if (from === 'q' && to === 'q' && o.qFrom && o.qTo) {
@@ -798,7 +900,10 @@ const App = {
             Hash.write();
             return;
         }
-        if (this._armed && !st?.bmLayer && this.layer === 'explore' && isPhone() && this.openLayers().length) {
+        // Following a link away from the map also fires popstate. Only consume
+        // a return to an explorer entry as a request to close the phone sheet.
+        if (this._armed && !st?.bmLayer && this.layer === 'explore' && isPhone()
+            && this.openLayers().length && new URLSearchParams(location.hash.slice(1)).has('p')) {
             this._armed = false;
             this._popping = true;
             try { this.closeTopLayer(); } finally { this._popping = false; }
@@ -812,6 +917,20 @@ const App = {
     async route() {
         const hash = location.hash;
         if (hash === this._routed) return;
+        // Remember where a profile was opened without embedding the caller's filters in a copied link.
+        if (hash.startsWith('#reports=profile') && !history.state && this._routed) {
+            const origin = new URLSearchParams(this._routed.slice(1));
+            const label = origin.has('p') ? 'Trade flows' : origin.get('reports') === 'national' ? 'National reports' : '';
+            if (label) history.replaceState({profileOrigin:{label, hash:this._routed, steps:1}}, '');
+            else if (origin.get('reports') === 'profile' && Pages.profileOrigin) {
+                const {label, hash, steps} = Pages.profileOrigin;
+                history.replaceState({profileOrigin:{label, hash, steps:steps+1}}, '');
+            }
+        }
+        if (hash.startsWith('#reports=national') && !history.state && this._routed?.startsWith('#reports=profile')) {
+            history.replaceState({fromProfile:this._routed}, '');
+        }
+        const routeToken = this._routeToken = {};
         this._routed = hash;
         this._armed = !!history.state?.bmLayer;   // a new link has no marker; a step back or forward may have ours
         const q = new URLSearchParams(hash.slice(1));
@@ -823,25 +942,47 @@ const App = {
             });
             return;
         }
-        if (q.get('p')) {
+        if (q.has('p')) {
             const away = Story.isOpen() || Pages.isOpen();
             const h = Hash.read();
             await this.layerSwap('explore', async () => {
                 if (Story.isOpen()) Story.close();
                 Pages.hide();
-                if (!h.basis) h.basis = 'reported';
+                if ($('insight-panel').classList.contains('open')) this.closeCountry(false);
                 this._fromQ = h.fromQ && Pages.has(h.fromQ) ? h.fromQ : null;
                 this.closeModals();
                 this.applyState(h, false);
+                if (this.sideOpen !== h.side) {
+                    this.sideOpen = h.side;
+                    $('side-toggle').setAttribute('aria-expanded', String(h.side));
+                    this._sized = false;
+                }
                 this.renderBasis();
                 this.renderControls();
                 if (away) { this._sized = false; }
                 this.afterStory();
                 await this.update();
             });
-            if (h.country) this.openCountry(h.country); else if (STATE.selectedCountry) this.closeCountry();
+            if (this._routeToken !== routeToken || this.layer !== 'explore') return;
+            Hash.showCorrections(h);
+            if (h.country) this.openCountry(h.country, h.side);
             if (h.hs) this.openVisibility();
+            else if (h.route && this.layer === 'explore') this.openPair(...h.route, h.comparison);
             else if (away) $('map-area').focus({ preventScroll: true });
+            return;
+        }
+        if (q.has('compare') || q.has('reports')) {
+            await this.layerSwap('compare', async () => {
+                if (Story.isOpen()) Story.close();
+                this.closeModals();
+                this.toggleMenu(false);
+                this.setLayer('compare', reportTitle(q));
+                await Pages.showComparison(q);
+            });
+            // A report can finish loading after the reader has already reopened a menu.
+            if (this.layer === 'compare' && !Pages.restoreProfilePosition() && !document.querySelector('#main-header [aria-expanded=true], .br-nav.is-open')) {
+                $('comparison-h')?.focus({ preventScroll: true });
+            }
             return;
         }
         const id = q.get('q');
@@ -883,11 +1024,17 @@ const App = {
         const parts = [];
         if (layer !== 'home') parts.push(['Home', '#home']);
         if (layer === 'q' && qq) parts.push([qq.title, null]);
+        if (layer === 'compare') {
+            const sec = reportSection(new URLSearchParams(location.hash.slice(1)));
+            // the page heading already shows the title (qid): the trail is Home and the task only
+            const lab = { profile: 'Country profile', basel: 'Check national reports', guidelines: 'Compare battery guidelines', pops: 'Explore persistent organic pollutants' }[sec];
+            parts.push([lab || qid, null]);
+        }
         if (layer === 'explore') { if (qq) parts.push([qq.title, `#q=${qq.id}`]); parts.push(['Explore the data', null]); }
         if (layer === 'story') parts.push(['Guided story', null]);
         $('crumbs').innerHTML = parts.map(([t, h]) => (h ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`)).join('<span class="sep" aria-hidden="true">\u203a</span>');
         $('crumbs').classList.toggle('hidden', layer === 'home');
-        const name = { q: qq?.title, explore: 'Explore the data', story: 'Guided story' }[layer];
+        const name = { q: qq?.title, compare: qid, explore: 'Explore the data', story: 'Guided story' }[layer];
         document.title = `${name ? `${name} \u2014 ` : ''}Global Battery Trade Monitor`;
         if (layer === 'explore') this.showFirstHint();   // on any way into the explorer, once
         const pr = $('page-return');
@@ -921,7 +1068,7 @@ const App = {
             items = Object.values(STATE.eco).filter(e => e.name.toLowerCase().includes(q) || e.iso.toLowerCase() === q)
                 .sort((a, b) => (a.name.toLowerCase().startsWith(q) ? 0 : 1) - (b.name.toLowerCase().startsWith(q) ? 0 : 1) || a.name.localeCompare(b.name)).slice(0, 10);
             at = items.length ? 0 : -1;
-            list.innerHTML = items.length ? items.map((e, k) => `<li role="option" id="${listId}-${k}" data-iso="${e.iso}" class="${k === at ? 'on' : ''}" aria-selected="${k === at}">${esc(e.name)} <small>${e.iso}</small></li>`).join('')
+            list.innerHTML = items.length ? items.map((e, k) => `<li role="option" id="${listId}-${k}" data-iso="${e.iso}" class="${k === at ? 'on' : ''}" aria-selected="${k === at}"><span>${economyFlag(e.iso)}${esc(e.name)}</span> <small>${e.iso}</small></li>`).join('')
                 : '<li class="none" role="option" aria-disabled="true">No economy of that name</li>';
             list.classList.remove('hidden');
             input.setAttribute('aria-expanded', 'true');
@@ -1045,6 +1192,25 @@ const App = {
         await this.update();
     },
 
+    async exportTrade(act) {
+        $('trade-export-error')?.remove();
+        try {
+            if (this._tradeError || this._tradeLoading) throw new Error('Trade data unavailable');
+            if (act === 'csv-flows') await CsvExport.viewFlows();
+            if (act === 'csv-totals') await CsvExport.countryTotals();
+            if (act === 'csv-country' && STATE.selectedCountry) await CsvExport.country(STATE.selectedCountry);
+            if (act === 'csv-pair' && this._pair && !$('arc-modal').classList.contains('hidden')) await CsvExport.pair(...this._pair);
+        } catch {
+            if (this.layer !== 'explore') return;
+            const panel = $('trade-export-error') || document.createElement('div');
+            panel.id = 'trade-export-error';
+            panel.innerHTML = '<span role="alert">CSV unavailable. The required data could not be loaded. Please try again.</span> <button type="button" class="btn-line">Dismiss</button>';
+            panel.querySelector('button').onclick = () => panel.remove();
+            if (this._tradeLoading) panel.querySelector('[role=alert]').textContent = 'Trade data are loading. Please download the CSV when the view is ready.';
+            $('stage').append(panel);
+        }
+    },
+
     onAction(act) {
         if (act === 'visibility') this.openVisibility();
         else if (act === 'stories') {
@@ -1052,7 +1218,7 @@ const App = {
             if (!Story.isOpen()) { history.pushState(null, '', Story.active > 0 ? `#story=${Story.active}` : '#story'); this._routed = location.hash; }
             this.layerSwap('story', () => { Pages.hide(); return Story.open(); });
         }
-        else if (act === 'home') { if (this.layer !== 'home') { location.hash = '#home'; } }
+        else if (act === 'home') { if (this.layer !== 'home') { location.hash = '#home'; } else { $('pages').scrollTop = 0; $('home-h')?.focus({preventScroll:true}); } }
         else if (act === 'explore') {
             const away = Story.isOpen() || Pages.isOpen();
             if (away) history.pushState(null, '', this.explorerHash());   // Back returns to the story chapter or the page
@@ -1063,12 +1229,9 @@ const App = {
             }).then(() => $('map-area').focus({ preventScroll: true }));
         }
         else if (act === 'methodology') { this.openModal('methodology-modal'); }
-        else if (act === 'csv-flows') CsvExport.viewFlows();
-        else if (act === 'csv-totals') CsvExport.countryTotals();
+        else if (act?.startsWith('csv-')) this.exportTrade(act);
         else if (act === 'copy-link') this.copyLink();
         else if (act === 'copy-link-menu') this.copyLink(document.querySelector('[data-act="copy-link-menu"]'));
-        else if (act === 'csv-country') { if (STATE.selectedCountry) CsvExport.country(STATE.selectedCountry); }
-        else if (act === 'csv-pair') { if (this._pair) CsvExport.pair(...this._pair); }
         else if (act === 'reset') this.reset();
     },
 
@@ -1101,7 +1264,7 @@ const App = {
         el.className = 'handover-hint';
         $('first-hint')?.remove();
         el.setAttribute('role', 'status');
-        el.innerHTML = 'Colour = flow category · dashed = † importer’s report · click a flow for both reports <button type="button" aria-label="Close">×</button>';
+        el.innerHTML = 'Dashed lines use importer reports. Select a flow to compare reports. <button type="button" aria-label="Close">×</button>';
         $('map-body').appendChild(el);
         const done = () => { el.classList.add('out'); setTimeout(() => el.remove(), 400); };
         el.querySelector('button').addEventListener('click', done);
@@ -1133,6 +1296,10 @@ const App = {
         card.setAttribute('aria-modal', 'true');
         // Methodology is reading text: focus its scrollable body, so PageDown / arrows scroll at once
         const first = id === 'methodology-modal' ? m.querySelector('.modal-body[tabindex="0"]') : card.querySelector('.btn-close');
+        if (id === 'methodology-modal' && first) {
+            const view = this.layer === 'compare' ? reportView(new URLSearchParams(location.hash.slice(1))) : null;
+            Methodology.position(first, view);
+        }
         (first || card).focus({ preventScroll: true });
     },
     closeModal(id, reframe = true) {
@@ -1140,6 +1307,7 @@ const App = {
         if (m.classList.contains('hidden')) return;
         m.classList.add('hidden');
         if (id === 'arc-modal') {
+            if (location.hash === this._routed && this.layer === 'explore' && location.hash.startsWith('#p=')) Hash.write();
             $('side').classList.remove('has-pair'); $('menu-csv-pair').disabled = true; $('side-k').textContent = STATE.selectedCountry ? 'Economy' : 'Summary';
             (STATE.selectedCountry ? ['insight-panel'] : ['world-panel', 'kpi-bar', 'corridor-list']).forEach((x, k) => enter($(x), { y: 4, delay: k * 30 }));   // what was there comes back
             this.renderPeek();
@@ -1153,6 +1321,8 @@ const App = {
         if (r && !document.contains(r) && r.dataset?.pair) r = document.querySelector(`[data-pair="${r.dataset.pair}"]`);
         if (r && !document.contains(r) && r.dataset?.key) r = document.querySelector(`.cl-row[data-key="${r.dataset.key}"] .cl-main`);
         if (r && !document.contains(r) && r.dataset?.detail) r = document.querySelector(`.cl-row[data-key="${r.dataset.detail}"] .cl-more`);
+        // The phone menu collapses as soon as a reader chooses Methodology.
+        if (id === 'methodology-modal' && r?.closest('#header-actions') && !r.getClientRects().length) r = $('btn-menu');
         if (r && document.contains(r) && r.offsetParent !== null) r.focus({ preventScroll: true });
     },
 
@@ -1191,18 +1361,54 @@ const App = {
     // ── Data + render ───────────────────────────────────────────────
     async update() {
         const seq = ++this._seq;
-        const flows = await DataLoader.loadFlows(STATE.product, STATE.year);
-        const summary = await DataLoader.loadSummary(STATE.product);
+        this._tradeLoading = true;
+        const {product, year} = STATE;
+        let flows, summary;
+        try {
+            [flows, summary] = await Promise.all([DataLoader.loadFlows(product, year), DataLoader.loadSummary(product)]);
+        } catch {
+            if (seq !== this._seq) return;
+            Timeline.stop();
+            this.hideTooltip();
+            this._tradeLoading = false;
+            $('trade-export-error')?.remove();
+            this._tradeError = true;
+            this._flows = [];
+            this._summary = null;
+            DataLoader.filterData([]);
+            $('stage').classList.add('trade-unavailable');
+            const panel = $('trade-load-error') || document.createElement('div');
+            panel.id = 'trade-load-error';
+            if (!panel.parentNode) $('stage').append(panel);
+            loadError(panel, `Could not load trade data for ${shortLabel(product)} in ${year}. Try again or select another year or product.`, async () => {
+                this.renderControls();
+                await this.update();
+                if (!this._tradeError && STATE.selectedCountry && STATE.view==='map') TradeMap.frameFlows(STATE.selectedCountry);
+            });
+            this.renderCtlLabels();
+            Hash.write();
+            return;
+        }
         if (seq !== this._seq) return; // a newer update superseded this one
+        this._tradeLoading = false;
+        this._tradeError = false;
+        $('trade-export-error')?.remove();
+        $('trade-load-error')?.remove();
+        $('stage').classList.remove('trade-unavailable');
         this._flows = flows;
         this._summary = summary;
         DataLoader.filterData(flows);
         this.render();
         Hash.write();
+        if (this._pair && !$('arc-modal').classList.contains('hidden') && this._pairKey !== `${STATE.product}|${STATE.metric}`) {
+            $('arc-modal-body').innerHTML = '<div class="cp-loading">Loading&hellip;</div>';
+            this.fillPair();
+        }
         if (STATE.selectedCountry && $('insight-panel').classList.contains('open')) this.fillCountry(STATE.selectedCountry);
     },
 
     render() {
+        if (this._tradeError) return;
         const isMatrix = STATE.view === 'matrix', isGap = STATE.view === 'gap', isMap = STATE.view === 'map', isTable = STATE.view === 'table';
         $('map-container').classList.toggle('hidden', !isMap);
         $('matrix-container').classList.toggle('hidden', !isMatrix);
@@ -1234,9 +1440,20 @@ const App = {
         } else if (this.layer === 'explore') {   // behind another layer the map waits (afterStory draws it on entry)
             // The map container was hidden (matrix view) or never measured: re-measure it.
             if (!TradeMap.width || viewChanged) TradeMap.init();
+            const layout = sheetMode() ? 'sheet' : isPhone() ? 'land' : 'desktop';
+            const switched = this._mapLayout && this._mapLayout !== layout;
+            this._mapLayout = layout;
+            // Label placement uses the current projection and zoom. A phone's
+            // translation is no longer valid when the full world is visible.
+            if (switched && !isPhone()) TradeMap.svg.interrupt().call(TradeMap.zoomBehavior.transform, d3.zoomIdentity);
             TradeMap.renderFlows();
             const fk = `${STATE.product}|${STATE.year}|${STATE.metric}|${STATE.preset}|${STATE.topN}`;
-            if (isPhone() && !STATE.selectedCountry && this._fitKey !== fk) { this._fitKey = fk; TradeMap.fitFlows(); }
+            if (switched && STATE.selectedCountry) TradeMap.frameFlows(STATE.selectedCountry);
+            else if (switched && !isPhone() && STATE.region !== 'Global') TradeMap.zoomToRegion(STATE.region);
+            else if (isPhone() && !STATE.selectedCountry && (switched || this._fitKey !== fk)) {
+                this._fitKey = fk;
+                TradeMap.fitFlows();
+            }
         }
         CorridorList.render();
         this.renderWorldPanel();
@@ -1258,7 +1475,7 @@ const App = {
         const scope = STATE.preset !== 'GLOBAL' ? STATE.meta.presets[STATE.preset].label : STATE.region !== 'Global' ? `${STATE.region} (both ends in the region)` : 'All economies';
         $('world-panel').innerHTML = `<h2>${esc(p.label)}</h2>
             <p class="sub">${esc(scope)} &middot; ${STATE.year}${isProvisional(STATE.year) ? ' <span class="prov">(provisional)</span>' : ''} &middot; ${METRIC_FORMAT[STATE.metric].label.toLowerCase()} &middot; HS ${esc(hsShow(p.hs))}</p>
-            <p class="side-hint">Select an economy on the map, or a flow below, for its details.</p>`;
+`;
         $('side-k').textContent = !$('arc-modal').classList.contains('hidden') ? 'Flow' : STATE.selectedCountry ? 'Economy' : 'Summary';
         this.renderPeek();
     },
@@ -1270,13 +1487,31 @@ const App = {
         const y = String(STATE.year), isW = STATE.metric === 'weight';
         let html;
         if (!$('arc-modal').classList.contains('hidden') && this._pair) {
-            html = `<b>${esc(nm(this._pair[0]))} ⇄ ${esc(nm(this._pair[1]))}</b> · both reports by year`;
+            html = `<b class="peek-name">${esc(nm(this._pair[0]))} ⇄ ${esc(nm(this._pair[1]))}</b><span class="peek-detail">Pair history · both directions</span>`;
         } else if (STATE.selectedCountry) {
             const r = this._summary?.economies?.[STATE.selectedCountry]?.[y] || {};
-            const v = k => (!r[k + 's'] || r[k + 's'] === 'none' ? null : (isW ? r[k + 'w'] : r[k]));
-            const parts = [['imports', v('m'), r.ms], ['exports', v('x'), r.xs]].filter(p => p[1] != null).sort((a, b) => b[1] - a[1])
-                .map(([l, val, st]) => `${l} ${fmtMetric(val)}${st === 'mirror' ? '†' : ''}`);
-            html = `<b>${esc(nm(STATE.selectedCountry))}</b> · ${parts.length ? parts.join(' · ') : `no report for ${y}`}`;
+            const iso = STATE.selectedCountry;
+            const info = k => tradeCoverage(r,k,iso,y);
+            const v = k => info(k)[STATE.metric];
+            const name = esc(nm(iso));
+            const parts = [['Exports',v('x'),r.xs],['Imports',v('m'),r.ms]]
+                .filter((d,j) => d[1] != null && info(j?'m':'x').status !== 'no_product_entry');
+            const partner = partnerTotals(this._flows.filter(d => d.e === iso),this._flows.filter(d => d.i === iso),STATE.metric);
+            const noSplit = noProductSplit(iso,y);
+            const zero = ['m','x'].find(k => r[k+'s'] === 'own' && v(k) === 0 && partner[k] > 0);
+            const allMirror = parts.length && parts.every(d => d[2] === 'mirror');
+            let detail = parts.map(([l,n,s])=> `${l} ${esc(fmtMetric(n))}${!allMirror && s === 'mirror' ? ' (partners)' : ''}`).join(' · ');
+            let label = allMirror ? `Partners’ reports · ${name}` : name;
+            if (noSplit && (r.xs === 'own' || r.ms === 'own')) {
+                detail = detail ? detail + ' · No own HS split' : 'No breakdown for this HS code';
+            } else if (zero) {
+                label = `${zero === 'm' ? 'Imports' : 'Exports'} · ${name}`;
+                const value = info(zero).status === 'no_product_entry' ? `No entry (${fmtMetric(0)})` : `Own ${fmtMetric(0)}`;
+                detail = `${value} · ${zero === 'm' ? 'Exporters' : 'Importers'} ${esc(fmtMetric(partner[zero]))}`;
+            } else if (!detail && ['x','m'].every(k=>info(k).status==='no_product_entry')) {
+                detail = 'No product entry';
+            }
+            html = `<b class="peek-name">${economyFlag(iso)}${label}</b><span class="peek-detail">${detail || `No ${STATE.metric} available for ${y}`}</span>`;
         } else {
             const w = this._summary?.world?.[y] || {};
             const wE = DataLoader.estActive() ? (isW ? w.xwe : w.xe) : null;
@@ -1328,16 +1563,28 @@ const App = {
         const estShown = est ? d3.sum(STATE.filteredData.filter(d => DataLoader.isEst(d)), val) : 0;
         const estScope = est ? d3.sum(STATE.scopeFlows.filter(d => DataLoader.isEst(d)), d => val(d) || 0) : 0;
         const wE = est ? (isW ? w.xwe : w.xe) : null;
+        const worldLo = isW ? w.xwelo : w.xelo;
+        const worldHi = isW ? w.xwehi : w.xehi;
+        const worldRange = wE != null && worldLo != null && worldHi != null && worldHi > worldLo
+            ? `World export estimate range: ${fmtMetric(worldLo)}–${fmtMetric(worldHi)}.` : '';
+        const aboveWorld = !est && (isW ? w.xw : w.x) != null && scopeTot > (isW ? w.xw : w.x) + 0.5;
+        const addsImports = STATE.scopeFlows.some(d => d.src === 'm' && val(d) > 0);
         const wEdiff = wE != null && Math.abs(wE - (isW ? w.xw : w.x)) > 0.5;
         const ap = on => (on ? '≈' : '');                          // "≈" only when the total includes an estimate
+        const share = scopeTot > 0 ? 100 * shown / scopeTot : null;
+        const shareText = share === null ? '' : share > 0 && share < 1 ? 'Under 1%' : share > 99 && share < 99.999999 ? 'Over 99%' : Math.round(share) + '%';
+        const measure = isW ? 'weight' : 'value';
+        const unitKey = isW ? 't = tonnes, kt = thousand tonnes, Mt = million tonnes' : 'US dollars · K = thousand, M = million, B = billion';
         const items = [
             est && wE != null
                 ? ['World exports (est.)', `${ap(wEdiff)}${fmtMetric(wE)}${wEdiff ? ` <span class="kpi-sub">reported ${fmtMetric(isW ? w.xw : w.x)}</span>` : ''}`,
                     isW ? `Reporters’ own export weights for ${y}, with weights that failed quality checks replaced and missing weights filled (experimental estimates), so the total can be lower or higher than the reported one. See Methodology.`
                         : `Reporters’ own export reports plus experimental estimates for ${w.nxe ?? 'the'} economies that did not report (${y}). See Methodology.`, true]
-                : ['World exports (reporters’ totals)', fmtMetric(isW ? w.xw : w.x), `Sum of the reporting economies’ own export reports for ${y}${excl ? `; ${excl} economies with weights flagged as unreliable left out` : ''}. Flows marked † are not added.`, true],
-            ['All flows in this selection (incl. †)', `${ap(estScope > 0)}${fmtMetric(scopeTot)}`, 'Sum of the directed flows in this selection: the exporter’s report, or the importer’s (†) where the exporter did not report. It is not the same as World exports, the reporting economies’ own totals: it includes importers’ reports and leaves out flows without a weight and partners not specified.'],
-            [`Shown on the map (top ${STATE.filteredData.length})`, STATE.filteredData.length ? `${ap(estShown > 0)}${fmtMetric(shown)} <span class="kpi-sub">${scopeTot ? Math.round(100 * shown / scopeTot) : 0}%</span>` : '—', 'Flows drawn on the map and listed at the side'],
+                : ['World exports, own reports', fmtMetric(isW ? w.xw : w.x), `Sum of the reporting economies’ own export reports for ${y}${excl ? `. Excludes ${excl} ${excl === 1 ? 'economy' : 'economies'} with flagged weights` : ''}. Importer reports (†) are excluded.`, true],
+            [estScope > 0 ? 'Selection incl. estimates' : addsImports ? 'Selected flows incl. importer reports (†)' : 'Selected flows', scopeTot > 0 ? `${ap(estScope > 0)}${fmtMetric(scopeTot)}` : '—',
+                `Sum across all flow categories in the selected economies. ${est ? 'Includes experimental estimates where available.' : 'Uses the importer’s report (†) when the exporter did not report for the year.'} Excludes unspecified partners${isW ? ' and flows without a recorded weight' : ''}.`],
+            [STATE.filteredData.length ? `Shown on map (top ${STATE.filteredData.length})` : 'Shown on map', STATE.filteredData.length ? `${ap(estShown > 0)}${fmtMetric(shown)}` : '—',
+                `The percentage uses the ${measure} of all selected flows, including categories hidden in the legend. World exports are a separate total.`],
             ['Importers’ reports (†)', shown ? fpct(dagShown / shown) : '—', 'Share of the flows shown that come from importers’ reports (†), used where the exporter did not report for the year.', false, true],
             ...(est ? [['Estimated share', shown ? `${(100 * estShown / shown).toFixed(1)}%` : '—', 'Share of the shown flows that are experimental estimates (marked est.; dotted on the map)', false, true]] : []),
             ...(noEstForMeasure ? [['Estimates', `<span class="kpi-none">None for ${STATE.metric}</span>`, `No ${STATE.metric} estimates in this build; ${isW ? 'weights' : 'values'} are as reported.`, false, true]] : []),
@@ -1350,6 +1597,11 @@ const App = {
         const more = !!this._kpiMore;
         void ctx;
         $('kpi-inner').innerHTML = items.filter(i => !i[4]).map(tile).join('')
+            + (shown > 0 && shareText ? `<p class="kpi-share">${shareText} of selected ${measure}</p>` : '')
+            + (worldRange ? `<p class="kpi-note">${worldRange}</p>` : '')
+            + (aboveWorld && addsImports ? '<p class="kpi-note">Selected flows can exceed world exports because they include importer reports (†).</p>' : '')
+            + (excl && !(est && wE != null) ? `<p class="kpi-note">World total excludes ${excl} ${excl === 1 ? 'exporter' : 'exporters'} with flagged weights.</p>` : '')
+            + `<p class="kpi-units">${unitKey}</p>`
             + `<span class="kpi-extra" id="kpi-extra" ${more ? '' : 'hidden'}>${items.filter(i => i[4]).map(tile).join('')}</span>`
             + `<button class="btn-line kpi-more-btn" id="kpi-more-btn" type="button" aria-expanded="${more}" aria-controls="kpi-extra">${more ? 'Fewer figures' : 'More figures'}</button>`;
         // a figure that changed settles into place (the text is final at once; only its opacity and 3 px move)
@@ -1382,13 +1634,16 @@ const App = {
                  <span class="lg-key"><span class="lg-solid"></span><span class="lg-text">Exporter’s report</span></span>
                  <span class="lg-key"><span class="lg-dash"></span><span class="lg-text"><span class="lg-dag">†</span> Importer’s report</span></span>
                  ${est ? '<span class="lg-key"><span class="lg-dot"></span><span class="lg-text">Experimental estimate</span></span>' : ''}
-                 <span class="lg-key"><span class="lg-node exp"></span><span class="lg-node imp"></span><span class="lg-text">Circle size = trade; net exporter, net importer</span></span>
-                 ${STATE.metric === 'weight' ? '<span class="lg-key"><span class="lg-flag"></span><span class="lg-text">Weight flagged as unreliable</span></span>' : ''}
+                 <span class="lg-key"><span class="lg-node exp"></span>Net exporter</span>
+                 <span class="lg-key"><span class="lg-node imp"></span>Net importer</span>
+                 <span class="lg-key lg-scale">Size = exports + imports. Pale = closer to balance.</span>
+                 ${STATE.metric === 'weight' ? '<span class="lg-key"><span class="lg-flag"></span><span class="lg-text">Flagged weight</span></span>' : ''}
                  <span class="lg-key"><span class="lg-hatch"></span><span class="lg-text">No data for ${STATE.year}</span></span>
                </div>`;
         $('legend-content').querySelectorAll('[data-fc]').forEach(b => b.addEventListener('click', () => {
             const k = b.dataset.fc;
             if (STATE.flowFilters.has(k)) STATE.flowFilters.delete(k); else STATE.flowFilters.add(k);
+            Hash.write();
             DataLoader.filterData(this._flows || []);
             const fk = this.focusKey();
             this.render();
@@ -1488,29 +1743,48 @@ const App = {
     },
 
     // ── Country panel (right column) ─────────────────────────────────
-    async openCountry(iso) {
+    async openCountry(iso, reveal = true) {
         if (!STATE.eco[iso]) return;
         this._hintDone?.();
         STATE.selectedCountry = iso;
-        $('panel-country-name').textContent = nm(iso);
+        $('panel-country-name').innerHTML = economyFlag(iso) + esc(nm(iso));
+        $('panel-country-meta').textContent = '';
+        $('panel-profile').href = profileHash(iso, STATE.year, STATE.product, STATE.metric);
         $('panel-body').innerHTML = '<div class="cp-loading">Loading&hellip;</div>';
         if (!$('insight-panel').classList.contains('open')) enter($('insight-panel'), { y: 4 });   // the economy replaces the summary
         $('insight-panel').classList.add('open');
         $('insight-panel').inert = false;
         document.body.classList.add('insight-open');
         if (!$('arc-modal').classList.contains('hidden')) this.closeModal('arc-modal', false);   // the economy frames itself below
-        if (sheetMode()) { if (this._sheet === 'peek') this.setSheet('half'); } else if (!this.sideOpen) { this.sideOpen = true; this.layoutStage(); this.refitMap(); }
+        if (sheetMode()) { if (this._sheet === 'peek') this.setSheet('half'); }
+        else if (reveal && !this.sideOpen) {
+            this.sideOpen = true;
+            $('side-toggle').setAttribute('aria-expanded', 'true');
+            this.layoutStage();
+            this.refitMap();
+        }
         this.syncBack();
         $('side-body').scrollTop = 0;
         TradeMap.setFocus(iso);
+        // Preserve deep-link selection until the failed annual file is retried.
+        if (this._tradeError) { this.renderCtlLabels(); Hash.write(); return; }
         await this.update();
-        if (STATE.view === 'map') TradeMap.frameFlows(iso);
-        this.fillCountry(iso);
+        if (STATE.selectedCountry === iso && STATE.view === 'map') TradeMap.frameFlows(iso);
     },
 
     async fillCountry(iso) {
-        const r = await CountryPanel.build(iso);
-        if (STATE.selectedCountry !== iso) return;
+        const seq = this._seq;
+        $('panel-profile').href = profileHash(iso, STATE.year, STATE.product, STATE.metric);
+        let r;
+        try {
+            r = await CountryPanel.build(iso);
+        } catch {
+            if (STATE.selectedCountry !== iso || this._seq !== seq) return;
+            $('panel-country-meta').textContent = '';
+            loadError($('panel-body'), `Could not load the figures for ${nm(iso)}.`, () => this.fillCountry(iso));
+            return;
+        }
+        if (STATE.selectedCountry !== iso || this._seq !== seq) return;
         $('panel-country-meta').textContent = r.meta;
         $('panel-body').innerHTML = r.html;
         enter($('panel-body'), { y: 0, ms: MS.ui });   // "Loading" gives way to the figures
@@ -1532,68 +1806,100 @@ const App = {
     },
 
     // ── Pair history (both directions, both sides' reports) ─────────
-    async openPair(a, b) {
+    async openPair(a, b, comparison = null) {
         this._hintDone?.();
+        this._comparison = comparison;
         this._pair = [a, b];
-        const p = DataLoader.product();
         $('arc-modal-title').textContent = `${nm(a)} ⇄ ${nm(b)}`;
-        $('arc-modal-meta').textContent = `${p.label} · ${METRIC_FORMAT[STATE.metric].label} · pair history`;
         $('arc-modal-body').innerHTML = '<div class="cp-loading">Loading&hellip;</div>';
         this.openModal('arc-modal');
+        if (this.layer === 'explore' && STATE.view === 'map') Hash.write();
         STATE.highlightPair = (STATE.filteredData || []).some(d => d.e === a && d.i === b) ? `${a}|${b}` : (STATE.filteredData || []).some(d => d.e === b && d.i === a) ? `${b}|${a}` : STATE.highlightPair;
         if (STATE.view === 'map') { TradeMap.setHighlight(STATE.highlightPair); CorridorList.render(); }
         $('menu-csv-pair').disabled = false;
         $('side-k').textContent = 'Flow';
         this.renderPeek();
         this.hideTooltip();
-        const all = await DataLoader.loadAllYears(p.id);
-        const isW = STATE.metric === 'weight';
-        const fx = (d) => (d ? (isW ? d.xw : d.xv) : undefined);
-        const fm = (d) => (d ? (isW ? d.mw : d.mv) : undefined);
-        const cell = (v, reported) => (v == null ? `<span class="muted">${reported ? 'no record' : 'did not report'}</span>` : fmtMetric(v));
-        const rows = Object.entries(all).map(([y, flows]) => {
-            const ab = flows.find(d => d.e === a && d.i === b);
-            const ba = flows.find(d => d.e === b && d.i === a);
-            const R = (iso, f) => DataLoader.reported(iso, y, f);
-            return `<tr><td class="al">${y}${isProvisional(y) ? 'ᵖ' : ''}</td>
-              <td class="ar">${cell(fx(ab), R(a, 'X'))}</td><td class="ar">${cell(fm(ab), R(b, 'M'))}${ab?.src === 'm' ? ' <sup class="dag">†</sup>' : ''}</td>
-              <td class="ar">${cell(fx(ba), R(b, 'X'))}</td><td class="ar">${cell(fm(ba), R(a, 'M'))}${ba?.src === 'm' ? ' <sup class="dag">†</sup>' : ''}</td></tr>`;
-        }).join('');
+        await this.fillPair();
+    },
+
+    async fillPair() {
+        const pair = this._pair, [a,b] = pair;
+        const p = DataLoader.product(), metric = STATE.metric;
+        this._pairKey = `${p.id}|${metric}`;
+        const isW = metric === 'weight';
+        $('arc-modal-meta').textContent = `${p.label} · ${isW ? 'weight (tonnes)' : 'value (US dollars)'}`;
+        if (this._comparison) {
+            const back = document.createElement('a');
+            back.textContent = '← Back to four reports';
+            back.href = '#' + this._comparison;
+            $('arc-modal-meta').append(document.createElement('br'), back);
+        }
+        const current = () => pair === this._pair && p.id === STATE.product && metric === STATE.metric && !$('arc-modal').classList.contains('hidden');
+        let all;
+        try {
+            all = await DataLoader.loadAllYears(p.id);
+        } catch {
+            if (current()) loadError($('arc-modal-body'), 'Could not load all years for this route.', () => this.fillPair());
+            return;
+        }
+        if (!current()) return;
+        const years = Object.keys(all).sort((x,y) => y-x);
+        let showSplitNote = false;
+        const exactTonnes = this._comparison && isW && p.id === 'SPENT_11'
+            ? new Intl.NumberFormat('en', {maximumFractionDigits:6}) : null;
+        const cell = (d, key, year) => {
+            const text = exactTonnes && d[key] > 0 ? exactTonnes.format(d[key]) + ' t' : esc(reportedFigure(d, key, year));
+            if (text === 'no HS split') showSplitNote = true;
+            if (d[key] == null) return `<span class="muted">${text}</span>`;
+            return text + (key[0] === 'm' && d.src === 'm' ? ' <sup class="dag">†</sup>' : '');
+        };
+        const group = (e,i) => {
+            const rows = years.map(y => {
+                const d = all[y].find(row => row.e === e && row.i === i) || {e,i};
+                return `<tr data-year="${y}"><th scope="row" class="al">${y}${isProvisional(y) ? '<sup title="Provisional">p</sup>' : ''}</th>
+                  <td class="ar">${cell(d,isW ? 'xw' : 'xv',y)}</td><td class="ar">${cell(d,isW ? 'mw' : 'mv',y)}</td></tr>`;
+            }).join('');
+            return `<tbody data-direction="${e}|${i}">
+              <tr><th class="pair-direction al" scope="rowgroup" colspan="3">${esc(nm(e))} → ${esc(nm(i))}</th></tr>
+              <tr><th scope="col" class="al">Year</th><th scope="col" class="ar">Exporter’s report</th><th scope="col" class="ar">Importer’s report</th></tr>${rows}</tbody>`;
+        };
         $('arc-modal-body').innerHTML = `
-            <p class="si-sublabel"><b>No record</b>: the economy reported for that year, but not this flow (an exporter-side “no record” means the map shows 0). <b>Did not report</b>: no report for that year.</p>
-            <p class="si-sublabel">† marks the importer’s report used on the map because the exporter did not report for that year. ${esc(twoReportsNote(STATE.metric))}</p>
-            <div class="pair-scroll" tabindex="0" role="region" aria-label="Both directions, both reports, by year"><table class="si-table pair-table"><thead>
-              <tr><th><span class="sr-only">Direction</span></th><th class="ac" colspan="2">${esc(nm(a))} → ${esc(nm(b))}</th><th class="ac" colspan="2">${esc(nm(b))} → ${esc(nm(a))}</th></tr>
-              <tr><th class="al">Year</th><th class="ar">Exporter’s report<span class="sr-only"> (${esc(nm(a))})</span></th><th class="ar">Importer’s report<span class="sr-only"> (${esc(nm(b))})</span></th>
-                  <th class="ar">Exporter’s report<span class="sr-only"> (${esc(nm(b))})</span></th><th class="ar">Importer’s report<span class="sr-only"> (${esc(nm(a))})</span></th></tr></thead>
-              <tbody>${rows}</tbody></table></div>
-            <div id="pair-chart"></div>`;
+            <div class="pair-scroll" tabindex="0" role="region" aria-label="Both directions, both reports, by year"><table class="si-table pair-table">
+              <caption class="sr-only">Reported ${metric} by year in both directions, latest year first</caption><colgroup><col style="width:56px"><col><col></colgroup>
+              ${group(a,b)}${group(b,a)}</table></div>
+            ${showSplitNote ? '<p class="si-sublabel"><b>No HS split</b> means the earlier Harmonized System grouped spent batteries together. It gives no separate figure for this code.</p>' : ''}
+            <p class="si-sublabel">${years.some(isProvisional) ? '<sup>p</sup> Provisional. ' : ''}† The map uses the importer’s report when annual export data are unavailable.</p>
+            <p class="si-sublabel"><b>No record</b> means this pair is absent from the annual data. The reported map assigns zero to an absent export record.${isW ? ' <b>No weight</b> means a value was recorded without a weight.' : ''}</p>
+            <div id="pair-chart"></div>
+            <p class="si-sublabel">${esc(twoReportsNote(metric))}</p>`;
         enter($('arc-modal-body'), { y: 0, ms: MS.ui });
         this.drawPairChart($('pair-chart'), all, a, b, isW);
     },
 
     drawPairChart(el, all, a, b, isW) {
         const years = Object.keys(all).map(Number);
-        const get = (y, e, i, side) => {
-            const d = all[y].find(x => x.e === e && x.i === i);
-            if (!d) return null;
-            return side === 'x' ? (isW ? d.xw : d.xv) : (isW ? d.mw : d.mv);
-        };
-        // Two small multiples (one per direction) on one scale. Each year: filled dot = exporter's
-        // report, open dot = importer's report, joined by a line ("two reports of the same trade").
-        const dirs = [[a, b], [b, a]].map(([e, i]) => ({ e, i, d: years.map(y => ({ y, x: get(y, e, i, 'x'), m: get(y, e, i, 'm'), dag: all[y].find(q => q.e === e && q.i === i)?.src === 'm' })) }));
+        const dirs = [[a,b],[b,a]].map(([e,i]) => ({e,i,d: years.map(y => {
+            const row = all[y].find(v => v.e === e && v.i === i) || {e,i};
+            return {y, row, x: isW ? row.xw : row.xv, m: isW ? row.mw : row.mv, dag: row.src === 'm'};
+        })}));
         const vals = dirs.flatMap(s => s.d.flatMap(p => [p.x, p.m])).filter(v => v > 0);
         if (!vals.length) return;
-        const Wt = el.clientWidth || 600, gap = 24, W = Math.max(240, (Wt - gap) / 2), H = 190, m = { t: 26, r: 8, b: 22, l: 54 };
-        const y = d3.scaleLinear().domain([0, d3.max(vals)]).nice().range([H - m.b, m.t]);
+        const W = el.clientWidth || 300, H = 178, m = { t: 12, r: 17, b: 24, l: 54 };
+        const y = d3.scaleLinear().domain([0, d3.max(vals) * 1.06]).nice().range([H - m.b, m.t]);
         d3.select(el).append('div').attr('class', 'stc-legend pc-legend')
-            .html('<span><i class="dot db-x"></i>Exporter’s report</span><span><i class="dot db-m"></i>Importer’s report</span><span><b class="dag">†</b> used on the map (the exporter did not report)</span>');
+            .html('<span><i class="dot db-x"></i>Exporter’s report</span><span><i class="dot db-m"></i>Importer’s report</span><span>Positive reports only</span>');
         const row = d3.select(el).append('div').attr('class', 'pc-row');
         dirs.forEach(s => {
             const x = d3.scalePoint().domain(years).range([m.l, W - m.r]).padding(0.4);
-            const svg = row.append('svg').attr('width', W).attr('height', H).attr('class', 'ts-svg pc-svg')
+            const group = row.append('div').attr('class','pc-direction');
+            group.append('p').attr('class','pc-title').text(`${nm(s.e)} → ${nm(s.i)}`);
+            if (!s.d.some(p => p.x > 0 || p.m > 0)) {
+                group.append('p').attr('class','si-sublabel').text(`No positive ${isW ? 'weight' : 'value'} reported in this direction.`);
+                return;
+            }
+            const svg = group.append('svg').attr('width', '100%').attr('viewBox',`0 0 ${W} ${H}`).attr('class', 'ts-svg pc-svg')
                 .attr('role', 'img').attr('aria-label', `${nm(s.e)} to ${nm(s.i)}: exporter and importer reports by year`);
-            svg.append('text').attr('class', 'pc-title').attr('x', m.l).attr('y', 12).text(`${nm(s.e)} → ${nm(s.i)}`);
             svg.append('g').attr('class', 'stc-grid').attr('transform', `translate(${m.l},0)`)
                 .call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(v => tickFmt(v)))
                 .call(g => g.select('.domain').remove());
@@ -1604,7 +1910,7 @@ const App = {
             g.filter(p => p.m > 0).append('circle').attr('class', 'db-m').attr('r', 4).attr('cy', p => y(p.m));
             g.filter(p => p.x > 0).append('circle').attr('class', 'db-x').attr('r', 4).attr('cy', p => y(p.x));
             g.filter(p => p.dag && p.m > 0).append('text').attr('class', 'pc-dag').attr('x', 6).attr('y', p => y(p.m) + 4).text('†');
-            g.append('title').text(p => `${p.y}: exporter report ${p.x == null ? 'no record' : fmtMetric(p.x)}; importer report ${p.m == null ? 'no record' : fmtMetric(p.m)}`);
+            g.append('title').text(p => `${p.y}: exporter report ${reportedFigure(p.row,isW ? 'xw':'xv',p.y)}; importer report ${reportedFigure(p.row,isW ? 'mw':'mv',p.y)}`);
         });
     },
 

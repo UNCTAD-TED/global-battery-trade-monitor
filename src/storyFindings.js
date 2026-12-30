@@ -245,11 +245,11 @@ export const Findings = {
         const c = await Calc.reports();
         const w = c.wide;
         const html = [
-            `Of the ${c.top.length} largest flows of spent lead-acid batteries in ${yr(c.y1)}, ${K(String(c.k + c.one))} have reports that differ by more than 25% (${c.k}) or a report from one side only (${c.one}).`,
+            `Of the ${c.top.length} largest flows of spent lead-acid batteries in ${yr(c.y1)}, ${K(String(c.k))} have a gap above 25% of the export weight. Only one weight was available for ${c.one} other routes.`,
             `On the ${B(c.both.toLocaleString('en-US'))} flows that both sides reported, importers recorded ${B(pct(Math.abs(c.diff)))} ${c.diff >= 0 ? 'more' : 'less'} weight in total than exporters.`,
             w ? `The widest gap among the largest flows: ${name(w.e)} reported ${B(tonnes(w.xw))} of exports to ${name(w.i)}; ${name(w.i)} reported ${B(tonnes(w.mw))} of imports from ${name(w.e)}.` : '',
         ].filter(Boolean);
-        return { num: `${c.k + c.one} of the ${c.top.length}`, text: `largest flows of spent lead-acid batteries (by weight, ${yr(c.y1)}): the two reports differ by more than 25% (${c.k} flows), or only one side reported (${c.one})`,
+        return { num: `${c.k} of the ${c.top.length}`, text: `largest flows of spent lead-acid batteries in ${yr(c.y1)} have a gap above 25% of the export weight. Only one weight was available for ${c.one} other routes`,
             note: 'By weight, 2024. Solid strand = exporter’s report; outlined strand = importer’s report.', html, named: w ? [w.e, w.i] : [], wide: w,
             foot: foot('Both reports of each flow', 'weight in tonnes', yr(c.y1)) };
     },

@@ -1,0 +1,15 @@
+/* A single text link in the masthead, visible even when the mobile menu is closed. */
+#page-guide-button{color:var(--un-blue-dark);font-size:14px;min-height:40px;flex:none;text-decoration:underline;text-underline-offset:4px}
+@media(min-width:1151px){
+  html:not(.phone) #page-guide-button{order:2;margin-left:8px}
+}
+dialog.page-guide{padding:0;margin:auto;border:0;border-top:5px solid var(--un-blue);background:var(--white);color:var(--grey-dark);width:min(550px,calc(100% - 28px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;font:400 16px/1.55 var(--font)}
+.page-guide::backdrop{background:var(--backdrop)}
+.page-guide section{padding:16px clamp(20px,4vw,32px) 24px}
+.page-guide section>div{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--grey-text)}
+.page-guide h2{font-size:clamp(23px,4vw,30px);line-height:1.18;color:var(--un-blue-darkest);margin:8px 0 16px}
+.page-guide ol{margin:0;padding-left:1.5em;list-style:decimal}
+.page-guide li{padding-left:.35em;margin:10px 0}
+.page-guide li::marker{font-weight:700;color:var(--un-blue-dark)}
+.page-guide .btn-line{font-size:15px;min-height:40px;text-decoration:underline}
+.page-guide .btn-line:focus-visible,#page-guide-button:focus-visible{outline:2px solid var(--un-blue-dark);outline-offset:2px}

@@ -1,6 +1,6 @@
 // Editions. The normal build ("full") shows everything, and this module does nothing in it.
 // The "basel" edition, made with `vite --mode basel`, is for sharing with the whole Basel Convention
-// meeting (user, 2026-11-05). It temporarily hides content that is specific to Japan or to one region,
+// meeting. It temporarily hides content that is specific to Japan or to one region,
 // and the guided story:
 //   - the question "Japan, ASEAN and India: who trades with whom?" (#q=jai), on the entry and in previous / next;
 //   - the groups Japan–ASEAN–India (JAI) and South Asia (SAS) in the explorer's "Economies shown";
@@ -22,7 +22,7 @@ const HIDE_VIEWS = ['matrix'];   // its rows are Japan, ASEAN, India, China, Kor
 // The entry describes the explorer: no "matrix" while it is hidden
 function fixText() {
     const s = document.querySelector('#home-explore > span');
-    if (s && /matrix/.test(s.textContent)) s.textContent = 'Map, the two reports compared, a table; every product and year; CSV downloads';
+    if (s && /matrix/.test(s.textContent)) s.textContent = 'View the map, compare reports or download the trade table';
 }
 
 function fixLink() {

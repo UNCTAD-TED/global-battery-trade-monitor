@@ -1,0 +1,68 @@
+/* Home task previews: Basel, Guidelines and POPs. Typography and rules only, no boxes. */
+.hm-previews [data-preview][hidden] { display: none; }
+.hm-previews [data-preview]:not([data-preview="trade"]) {
+    max-width: 570px;
+    font-family: var(--font); color: var(--grey-dark);
+}
+.hp-head { padding-bottom: 10px; border-bottom: 1px solid var(--grey-rule); }
+.hp-title { margin: 0 0 4px; font-size: 1.25rem; line-height: 1.2; font-weight: 700; color: var(--un-blue-darkest); }
+.hp-scope { margin: 0; font-size: .8125rem; line-height: 1.4; color: var(--grey-text); }
+.hp-note { margin: 8px 0 0; font-size: .75rem; line-height: 1.45; color: var(--grey-text); }
+
+.hp-bars { list-style: none; margin: 18px 0 0; padding: 0; display: flex; align-items: flex-end; gap: 6px; height: 200px; }
+.hp-bars li { flex: 1 1 0; min-width: 0; height: 100%; }
+.hp-bars li.hp-partial { margin-left: 14px; padding-left: 14px; border-left: 1px dashed var(--grey-rule); }
+.hp-bar {
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch;
+    height: 100%; text-decoration: none; color: inherit; text-align: center;
+}
+.hp-bar-n { font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 3px; }
+.hp-bar-fill {
+    display: block; height: calc(var(--h) * (200px - 44px)); min-height: 0;
+    background: var(--un-blue-dark); transform-origin: bottom;
+    animation: hp-grow 220ms ease-out both; animation-delay: calc(var(--i) * 16ms);
+    transition: background-color 120ms;
+}
+.hp-bar.is-partial .hp-bar-fill {
+    background: repeating-linear-gradient(135deg, var(--un-blue-light) 0 3px, var(--white) 3px 6px);
+    outline: 1px solid var(--un-blue-light); outline-offset: -1px;
+}
+.hp-bar-l { font-size: .6875rem; color: var(--grey-text); margin-top: 5px; white-space: nowrap; }
+.hp-bar:hover .hp-bar-fill, .hp-bar:focus-visible .hp-bar-fill { background: var(--un-blue); }
+.hp-bar:hover .hp-bar-l, .hp-bar:focus-visible .hp-bar-l { color: var(--un-blue-dark); font-weight: 600; }
+.hp-bar:focus-visible, .hp-action a:focus-visible, .hp-quick a:focus-visible { outline: 2px solid var(--un-blue-text); outline-offset: 2px; }
+
+.hp-partial-link { margin: 8px 0 0; font-size: .75rem; }
+.hp-partial-link a { color: var(--un-blue-text); text-decoration: underline; text-underline-offset: 3px; }
+.hp-partial-link a:focus-visible { outline: 2px solid var(--un-blue-text); outline-offset: 2px; }
+
+.hp-rows { list-style: none; margin: 0; padding: 0; }
+.hp-rows li { border-bottom: 1px solid var(--grey-rule); }
+.hp-row {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: baseline;
+    padding: 12px 0; text-decoration: none; color: inherit;
+}
+.hp-row-t { grid-column: 1; font-size: .9375rem; font-weight: 600; color: var(--un-blue-darkest); }
+.hp-row-l { grid-column: 1; font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--grey-text); }
+.hp-row-a { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: .8125rem; font-weight: 600; color: var(--un-blue-text); white-space: nowrap; }
+.hp-row:hover .hp-row-a, .hp-row:focus-visible .hp-row-a { text-decoration: underline; text-underline-offset: 3px; }
+.hp-row:focus-visible { outline: 2px solid var(--un-blue-text); outline-offset: 2px; }
+
+.hp-action { margin: 16px 0 0; font-size: .875rem; font-weight: 600; }
+.hp-action a, .hp-quick a { color: var(--un-blue-text); text-decoration: none; }
+.hp-action a:hover, .hp-quick a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hp-arrow::after { content: " →"; color: var(--un-blue-text); }
+.hp-quick { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--grey-border); font-size: .8125rem; line-height: 1.7; }
+
+@keyframes hp-grow { from { transform: scaleY(0); } }
+
+@media (max-width: 640px) {
+    .hp-row { grid-template-columns: 1fr; }
+    .hp-row-a { grid-column: 1; grid-row: auto; margin-top: 4px; }
+    .hp-bars { height: 160px; gap: 3px; }
+    .hp-bar-fill { height: calc(var(--h) * (160px - 44px)); }
+    .hp-bar-l { font-size: .625rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hp-bar-fill { animation: none; transition: none; }
+}

@@ -1,4 +1,4 @@
-# Only the site is published (user, 2026-11-05): everything is ignored, then the site files are allowed back.
+# Only the site is published: everything is ignored, then the site files are allowed back.
 # Not uploaded: .env (API key), data/ (raw and intermediate UN Comtrade data), scripts/ (data pipeline), docs/
 # (internal notes, screenshots), tests/, the spec, .claude/, builds, node_modules.
 /*

@@ -1,5 +1,6 @@
 import * as d3 from 'd3';
 import { STATE, METRIC_FORMAT, isProvisional, tickFmt } from './config.js';
+import { reportedFigure } from './tradeLabels.js';
 import { DataLoader } from './dataLoader.js';
 import { MatrixView } from './matrixView.js';
 import { cssVar } from './baseMap.js';
@@ -266,22 +267,26 @@ export const StoryCharts = {
         // Same rule as the explorer's Two reports view: largest by the larger of the two reports.
         const big = d => Math.max(d[xk] || 0, d[mk] || 0);
         const top = flows.filter(d => d.src !== 'e' && big(d) > 0).sort((a, b) => big(b) - big(a)).slice(0, opts.n || 12);
-        const fmt = METRIC_FORMAT[metric].fmt;
         const p = DataLoader.product(product);
         const mark = opts.mark ? `${opts.mark.e}|${opts.mark.i}` : null;
+        const figure = (d, k) => reportedFigure(d, k, year, product);
+        const split = top.some(d => [xk, mk].some(k => figure(d, k) === 'no HS split'));
+        const unit = metric === 'weight' ? 'kt = thousand tonnes, Mt = million tonnes' : 'US dollars, K = thousand, M = million, B = billion';
         const body = frame(el, {
             kicker: 'UN Comtrade data',
-            title: 'The same flows, as reported by each side',
-            sub: `${esc(p.label)}, ${year}${isProvisional(year) ? ' (provisional)' : ''}, ${metric}. Largest ${top.length} flows.`,
-            note: 'Log scale. Ratio = importer’s report ÷ exporter’s report. † the exporter did not report for the year.',
+            title: 'Exports and imports on the same route',
+            sub: `${esc(p.label)}, ${year}${isProvisional(year) ? ' (provisional)' : ''}. Top ${top.length} by the larger available ${metric}.`,
+            note: `Log scale. ${unit}.${split ? ' No HS split means an earlier Harmonized System grouped spent batteries together.' : ''}`,
         });
         const legend = d3.select(body).append('div').attr('class', 'stc-legend');
         legend.append('span').html('<i class="dot db-x"></i>Exporter’s report');
         legend.append('span').html('<i class="dot db-m"></i>Importer’s report');
+        legend.append('span').text('Ratio = imports ÷ exports');
         if (mark) legend.append('span').attr('class', 'db-mark-key').html('<i class="sw db-mark-sw"></i>Named in the text');
         const W = body.clientWidth || 600;
-        const narrow = W < 520;   // phone: ISO codes instead of names
-        const rowH = 26, m = { t: 22, r: narrow ? 96 : 116, b: 8, l: narrow ? 84 : Math.max(190, Math.min(320, W * 0.32)) };
+        const stacked = W < 560;
+        const rowH = stacked ? 46 : 26;
+        const m = { t: 22, r: 108, b: 8, l: stacked ? 10 : Math.min(320, Math.max(265, W * 0.34)) };
         const H = m.t + rowH * top.length + m.b;
         const vals = top.flatMap(d => [d[xk], d[mk]]).filter(v => v > 0);
         const x = d3.scaleLog().domain([d3.min(vals) / 1.6, d3.max(vals) * 1.4]).range([m.l, W - m.r]);
@@ -290,20 +295,36 @@ export const StoryCharts = {
         svg.append('g').attr('class', 'stc-grid').attr('transform', `translate(0,${m.t - 6})`)
             .call(d3.axisTop(x).tickValues(logTicks(x)).tickSize(-(H - m.t)).tickFormat(v => tickFmt(v, metric)))
             .call(g => g.select('.domain').remove());
-        this._summaries.gap = `Chart, UN Comtrade data: exporter's and importer's reports for the largest ${top.length} flows of ${p.label}, ${year}. `
-            + top.slice(0, 5).map(d => `${shortName(d.e)} to ${shortName(d.i)}: exporter ${d[xk] == null ? 'no report' : fmt(d[xk])}, importer ${d[mk] == null ? 'no report' : fmt(d[mk])}.`).join(' ');
+        const pair = d => `${shortName(d.e)} → ${shortName(d.i)}`;
+        const describe = d => `${pair(d)}. Exports ${figure(d, xk)}, imports ${figure(d, mk)}.`;
+        this._summaries.gap = `Chart, UN Comtrade data. Largest ${top.length} routes for ${p.label}, ${year}. `
+            + top.map(describe).join(' ');
+        svg.attr('aria-label', this._summaries.gap);
         const T = tip(stage);
         const g = svg.append('g').selectAll('g').data(top).enter().append('g')
-            .attr('class', d => `db-row${mark === `${d.e}|${d.i}` ? ' is-named' : ''}`).attr('transform', (d, k) => `translate(0,${m.t + k * rowH + rowH / 2})`);
-        g.append('rect').attr('class', 'stc-hit').attr('x', 0).attr('y', -rowH / 2).attr('width', W).attr('height', rowH);
-        g.append('text').attr('class', 'db-lab').attr('x', m.l - 10).attr('y', 4).attr('text-anchor', 'end')
-            .text(d => (narrow ? `${d.e} → ${d.i}` : `${shortName(d.e)} → ${shortName(d.i)}`) + (d.src === 'm' ? ' †' : ''));
+            .attr('class', d => `db-row${mark === `${d.e}|${d.i}` ? ' is-named' : ''}`)
+            .attr('data-pair', d => `${d.e}|${d.i}`)
+            .attr('transform', (d, k) => `translate(0,${m.t + k * rowH + rowH / 2 + (stacked ? 10 : 0)})`);
+        g.append('rect').attr('class', 'stc-hit').attr('x', 0).attr('y', -rowH / 2 - (stacked ? 10 : 0)).attr('width', W).attr('height', rowH);
+        g.append('text').attr('class', 'db-lab').attr('x', stacked ? 0 : m.l - 10).attr('y', stacked ? -13 : 4)
+            .attr('text-anchor', stacked ? 'start' : 'end').text(pair).each(function(d) {
+                const space = stacked ? W - 4 : m.l - 14;
+                if (this.getComputedTextLength() > space) {
+                    this.textContent = pair(d).replace('United States of America','United States').replace('Netherlands (Kingdom of the)','Netherlands');
+                    if (this.getComputedTextLength() > space) this.textContent = `${d.e} → ${d.i}`;
+                    d3.select(this).append('title').text(pair(d));
+                }
+            });
         g.filter(d => d[xk] > 0 && d[mk] > 0).append('line').attr('class', 'db-link')
             .attr('x1', d => x(d[xk])).attr('x2', d => x(d[mk]));
         g.filter(d => d[mk] > 0).append('circle').attr('class', 'db-m').attr('r', 5).attr('cx', d => x(d[mk]));
         g.filter(d => d[xk] > 0).append('circle').attr('class', 'db-x').attr('r', 5).attr('cx', d => x(d[xk]));
         g.append('text').attr('class', 'db-ratio').attr('x', W - m.r + 8).attr('y', 4)
-            .text(d => (d[xk] > 0 && d[mk] > 0) ? `×${(d[mk] / d[xk]).toFixed(d[mk] / d[xk] >= 10 ? 0 : 2)}` : (d[xk] > 0 ? 'exporter only' : d.src === 'm' ? 'importer only' : narrow ? 'importer only' : 'no exporter record'));   // no map on a question page: say why there is one report (short on a phone)
+            .text(d => {
+                if (!(d[xk] > 0 && d[mk] > 0)) return figure(d, d[xk] > 0 ? mk : xk);
+                const ratio = d[mk] / d[xk];
+                return ratio < .005 ? '<0.01×' : `×${ratio.toFixed(ratio >= 10 ? 0 : 2)}`;
+            });
         if (opts.grow) {
             // each row: the exporter's report first, then the line to the importer's report, then that report
             fadeIn(g.selectAll('circle.db-x').nodes(), { step: 40, ms: MS.micro, order: el => top.indexOf(d3.select(el).datum()) });
@@ -312,9 +333,9 @@ export const StoryCharts = {
             fadeIn(g.selectAll('text.db-ratio').nodes(), { delay: MS.data + 40 * top.length * 0.5 });
         }
         g.on('mousemove', (ev, d) => T.show(ev, `<b>${esc(STATE.countryNames[d.e] || d.e)} → ${esc(STATE.countryNames[d.i] || d.i)}</b>
-              <div class="st-tip-row"><i class="dot db-x"></i>Exporter’s report<span>${d[xk] == null ? 'no record' : fmt(d[xk])}</span></div>
-              <div class="st-tip-row"><i class="dot db-m"></i>Importer’s report<span>${d[mk] == null ? 'no record' : fmt(d[mk])}</span></div>
-              ${d.src === 'm' ? '<div class="st-tip-note">† The exporter did not report for this year.</div>' : ''}`))
+              <div class="st-tip-row"><i class="dot db-x"></i>Exporter’s report<span>${esc(figure(d,xk))}</span></div>
+              <div class="st-tip-row"><i class="dot db-m"></i>Importer’s report<span>${esc(figure(d,mk))}</span></div>
+              ${metric === 'weight' && d.wb === 'comtrade_estimate' ? `<div class="st-tip-note">UN Comtrade estimated the ${d.src === 'm' ? 'import' : 'export'} weight.</div>` : ''}`))
             .on('mouseleave', () => T.hide());
         return {};
     },

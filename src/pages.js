@@ -2,13 +2,21 @@ import * as d3 from 'd3';
 import { STATE, METRIC_FORMAT, MAP_DISCLAIMER } from './config.js';
 import { DataLoader } from './dataLoader.js';
 import { POLICY_TIMELINE } from './storyData.js';
-import { Findings, name as prose, pct as fpct, longDate, twoReportsNote } from './storyFindings.js';
-import { StoryCharts, shortName, grow, fadeIn } from './storyCharts.js';
+import { Calc, Findings, name as prose, pct as fpct, longDate, twoReportsNote } from './storyFindings.js';
+import { StoryCharts, shortName, fadeIn } from './storyCharts.js';
 import { createStoryMap } from './storyMap.js';
 import { MatrixView } from './matrixView.js';
 import { cssVar, ISO_MAP } from './baseMap.js';
 import { noteBlocks, itemsHtml, sourcesHtml } from './storyCards.js';
 import { chapterNo } from './storyMode.js';
+import { bindProfileSearch, profileHash } from './profileSearch.js';
+import { homeIntro, homeTools } from './home.js';
+import { initFlowIntro } from './flowIntro.js';
+import { initHomePreviews } from './homePreviews.js';
+import { loadComparison } from './comparisonData.js';
+import { mountComparison } from './baselComparison.js';
+import { reportNav, reportView, reportTitle, showReport, comparisonOrigin } from './reportViews.js';
+import './styles/baselComparison.css';
 
 // Layers 1 and 2 (docs/design/LAYERS_V3.md): the entry page (#home) with five questions, and one page per
 // question (#q=<id>). Every answer is computed from public/data when the page runs (no report figures here);
@@ -60,7 +68,7 @@ async function corridors(product) {
     const tot = d3.sum(vals);
     let acc = 0, n = 0;
     while (n < vals.length && acc < tot / 2) acc += vals[n++];
-    return { n, all: vals.length, flows: f, tot };
+    return { n, all: vals.length, flows: f, tot, half: acc };
 }
 async function twoReports(product, metric) {
     const f = (await DataLoader.loadFlows(product, Y)).filter(d => d.src !== 'e');
@@ -84,32 +92,72 @@ const MEASURES = [['value', 'Value'], ['weight', 'Weight']];
 
 export const QUESTIONS = [
     {
-        id: 'sources', title: 'Where do batteries come from?', story: 'battery-boom',
+        id: 'sources', action: 'Map exports', title: 'Where do batteries come from?', story: 'battery-boom',
         defaults: { pr: 'BAT_ALL', me: 'value' },
         async answer() {
             const e = await exporters('BAT_ALL', 'value');
             const a = e.list[0];
-            const lead = cap(prose(a.iso));
-            return { num: pct(a.v / e.tot), text: `${lead} accounted for ${pct(a.v / e.tot)} of world battery exports by value in 2024${prov} (its own report)`, lead };
+            return {
+                num: pct(a.v / e.tot),
+                text: `of world battery exports by value came from ${prose(a.iso)}, based on exporters’ own reports.`,
+                caption: 'Share of world exports by value',
+                rows: e.list.slice(0, 4).map(d => [nm(d.iso), d.v / e.tot, pct(d.v / e.tot)]),
+            };
         },
     },
     {
-        id: 'spent', title: 'Where do spent batteries go?', story: 'where-spent-go',
+        id: 'spent', action: 'Trace routes', title: 'Where do spent batteries go?', story: 'where-spent-go',
         defaults: { pr: 'SPENT_11', me: 'weight' },
-        async answer() { const h = await Findings['where-spent-go'](); return { num: h.num, text: h.text }; },
+        async answer() {
+            const c = await Calc.spent();
+            const top = c.flows.slice(0, c.n);
+            const estimates = top.filter(d => d.wb === 'comtrade_estimate');
+            const first = estimates.length > 0 && top.slice(0, estimates.length).every(d => d.wb === 'comtrade_estimate' && d.src === 'x');
+            const last = top.at(-1);
+            const note = first && estimates.length === top.length - 1 && last?.src === 'm'
+                ? `UN Comtrade estimated the first ${estimates.length === 3 ? 'three' : estimates.length} export weights. The last route uses ${nm(last.i)}’s import weight.`
+                : estimates.length ? `UN Comtrade estimated ${estimates.length} of these ${c.n} weights.` : '';
+            return {
+                num: `${c.n} of ${c.flows.length} routes`,
+                text: `account for ${(100 * c.half / c.tot).toFixed(1)}% of the spent lead-acid battery weight on the map.`,
+                note,
+                caption: 'Share of mapped weight',
+                rows: top.map(d => [`${nm(d.e)} → ${nm(d.i)}`, d.w / c.tot, `${(100 * d.w / c.tot).toFixed(1)}%`]),
+            };
+        },
     },
     {
-        id: 'reports', title: 'Do the two reports agree?', story: 'two-reports',
+        id: 'reports', action: 'Compare reports', title: 'Do exporters and importers agree?', story: 'two-reports',
         defaults: { pr: 'SPENT_11', me: 'weight' },
-        async answer() { const h = await Findings['two-reports'](); return { num: h.num, text: h.text }; },
+        async answer() {
+            const { top, k, one } = await Calc.reports();
+            const n = top.length;
+            return {
+                num: `${k} of ${n}`,
+                text: 'top routes for spent lead-acid batteries show a gap of more than 25% of the export weight.',
+                note: 'Ranked by the higher available weight.',
+                caption: 'Number of routes',
+                rows: [['Gap above 25%', k], ['Gap up to 25%', n - k - one], ['One weight available', one]]
+                    .map(([label, count]) => [label, count / n, count]),
+            };
+        },
     },
     {
-        id: 'blind', title: 'What can’t the statistics see?', story: 'cannot-see',
+        id: 'blind', action: 'Check coverage', title: 'Who uses the newer battery codes?', story: 'cannot-see',
         defaults: {},
-        async answer() { const h = await Findings['cannot-see'](); return { num: h.num, text: h.text.split(';')[0] }; },
+        async answer() {
+            const z = (await Calc.hs()).byYear.at(-1);
+            return {
+                num: `${z.h6} of ${z.all} economies`,
+                text: 'reported trade under the 2022 Harmonized System (HS). It separates spent batteries into five groups.',
+                caption: 'Number of economies',
+                rows: [['HS 2022', z.h6], ['Earlier HS versions', z.old], ['No 2024 data in UN Comtrade', z.all - z.rep]]
+                    .map(([label, count]) => [label, count / z.all, count]),
+            };
+        },
     },
     {
-        id: 'jai', title: 'Japan, ASEAN and India: who trades with whom?', story: 'regional-rules',
+        id: 'jai', action: 'View regional trade', title: 'Japan, ASEAN and India: who trades with whom?', story: 'regional-rules',
         defaults: {},
         async answer() { const h = await Findings['regional-rules'](); return { num: h.num, text: h.text.split(':')[0] }; },
     },
@@ -146,8 +194,8 @@ export const Pages = {
 
     has(id) { return QUESTIONS.some(q => q.id === id); },
     isOpen() { return this.el && !this.el.classList.contains('hidden'); },
-    hide() { this._nav = (this._nav || 0) + 1; if (this.el) this.el.classList.add('hidden'); document.body.classList.remove('pages-open'); },
-    show() { this._nav = (this._nav || 0) + 1; this.el.classList.remove('hidden'); document.body.classList.add('pages-open'); this.el.scrollTop = 0; window.scrollTo(0, 0); },
+    hide() { this._reportResize?.disconnect(); this._nav = (this._nav || 0) + 1; if (this.el) this.el.classList.add('hidden'); document.body.classList.remove('pages-open'); },
+    show() { this._reportResize?.disconnect(); this._nav = (this._nav || 0) + 1; this.el.classList.remove('hidden'); document.body.classList.add('pages-open'); this.el.scrollTop = 0; window.scrollTo(0, 0); },
 
     // ── Layer 1: the entry
     async showHome(explore) {
@@ -158,129 +206,201 @@ export const Pages = {
         h.classList.remove('hidden');
         if (!h.dataset.done) {
             h.dataset.done = '1';
-            h.innerHTML = `<div class="pg-in">
-                <h1 id="home-h" class="pg-h1" tabindex="-1">Batteries in global trade, 2016&ndash;2024</h1>
-                <p class="pg-lede">Trade in batteries and spent batteries, as the exporting and the importing economies report it to UN&nbsp;Comtrade. Start with a question.</p>
+            h.innerHTML = `${homeIntro}
+              <details class="hm-more">
+              <summary><span>More tools and trade questions</span></summary>
+              <div class="pg-in">
+                ${homeTools}
+                <h2 class="home-section">Trade in detail <span>2024 · Provisional data</span></h2>
                 <ul class="q-grid">${QUESTIONS.map(qq => `<li class="q-item"><a class="q-block" href="#q=${qq.id}" data-q="${qq.id}">
-                    <h2 class="q-title">${esc(qq.title)}</h2>
+                    <h3 class="q-title">${esc(qq.title)}</h3>
                     <p class="q-answer" id="qa-${qq.id}">&nbsp;</p>
-                    <span class="q-thumb" id="qt-${qq.id}" aria-hidden="true"></span>
-                    <span class="q-go">See the answer <span aria-hidden="true">&rarr;</span></span></a></li>`).join('')}</ul>
+                    <span class="q-thumb" id="qt-${qq.id}"></span>
+                    <span class="q-go">${esc(qq.action)} <span aria-hidden="true">&rarr;</span></span></a></li>`).join('')}</ul>
                 <div class="pg-ways">
                   <a class="pg-way" href="#story"><b>Take the guided story <span aria-hidden="true">&rarr;</span></b><span>Eight short chapters, computed from the UN Comtrade data</span></a>
-                  <a class="pg-way" id="home-explore" href="#p=SPENT_ALL&y=2024&m=weight&v=map&s=GLOBAL"><b>Explore all data <span aria-hidden="true">&rarr;</span></b><span>Map, matrix and both reports, every product and year, CSV</span></a>
-                  <div class="pg-way pg-find"><label for="home-search"><b>Find an economy</b></label>
+                  <a class="pg-way" id="home-explore" href="#p=SPENT_ALL&y=2024&m=weight&v=map&s=GLOBAL"><b>Explore trade data <span aria-hidden="true">&rarr;</span></b><span>View the map, matrix and trade reports or download the data</span></a>
+                  <div class="pg-way pg-find"><label for="home-search"><b>Find an economy in trade data</b></label>
                     <div class="search"><input id="home-search" type="search" placeholder="Economy&hellip;" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-search-list"><ul id="home-search-list" class="search-list hidden" role="listbox" aria-label="Economies"></ul></div></div>
                 </div>
-                <p class="pg-src"><strong>Source:</strong> UN Comtrade; UNCTAD calculations; data extracted ${esc(longDate(STATE.buildInfo?.extracted))}. 2024 data are provisional. <strong>Map:</strong> ${MAP_DISCLAIMER}</p>
-              </div>`;
+                <p class="pg-src"><strong>Trade data</strong> · UN Comtrade and UNCTAD calculations. Data extracted ${esc(longDate(STATE.buildInfo?.extracted))}. 2024 data are provisional. <strong>Map</strong> · ${MAP_DISCLAIMER}</p>
+              </div>
+              </details>`;
+            bindProfileSearch(h.querySelector('.profile-search'), iso => {
+                location.hash = profileHash(iso);
+            });
             this.onNavigate?.('home-ready');
+            this.intro = initFlowIntro(h, () => this.onNavigate?.('replaced'));
+            this.previews = initHomePreviews(h);
             this.fillHome();
+        }
+        const flow = new URLSearchParams(location.hash.slice(1)).get('flow');
+        this.intro.select(flow);
+        if (flow) {
+            this.previews.select('trade');
+            h.querySelector('.flow-intro').scrollIntoView({block: 'nearest'});
         }
         if (explore) h.querySelector('#home-explore').setAttribute('href', explore);
     },
 
-    // (perf R2) the answers first; then the pictures, one per idle moment, the map last, so each draws (and grows)
-    // without a long task under the others
+    // Each figure and its labels use the same population as the accompanying sentence.
     async fillHome() {
         this._homeFilled = true;
         await Promise.all(QUESTIONS.map(async q => {
+            const el = this.el.querySelector(`#qa-${q.id}`);
+            const visual = this.el.querySelector(`#qt-${q.id}`);
             try {
                 const a = await q.answer();
-                const el = this.el.querySelector(`#qa-${q.id}`);
-                const t = a.text.startsWith(a.num) ? a.text.slice(a.num.length) : a.text;
-                el.innerHTML = a.lead ? `<b>${esc(a.lead)}</b>${esc(a.text.slice(a.lead.length))}.` : `<b>${esc(a.num)}</b> ${esc(t.trim())}.`;
-            } catch { /* an answer that cannot be computed is left blank */ }
+                const text = a.text.startsWith(a.num) ? a.text.slice(a.num.length) : a.text;
+                el.innerHTML = `<b>${esc(a.num)}</b> ${esc(text.trim())}${text.endsWith('.') ? '' : '.'}`
+                    + (a.note ? ` <span>${esc(a.note)}</span>` : '');
+                if (a.rows) {
+                    visual.innerHTML = `<span class="q-unit">${esc(a.caption)}</span>`
+                        + a.rows.map(([label, share, value]) => `<span class="q-stat">
+                            <span>${esc(label).replace('Republic of Korea','Republic of Korea')}</span> <b>${esc(value)}</b>
+                            <i aria-hidden="true" style="width:${100 * share}%"></i>
+                          </span>`).join('');
+                } else if (q.id === 'jai') {
+                    visual.setAttribute('aria-hidden', 'true');
+                    await this.matrixThumb(visual);
+                }
+            } catch {
+                if (!el.textContent.trim()) el.textContent = 'Trade figures could not be loaded.';
+            }
         }));
-        const order = [...QUESTIONS.filter(q => q.id !== 'spent'), ...QUESTIONS.filter(q => q.id === 'spent')];
-        for (const q of order) {
-            await new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 60)));
-            const el = this.el.querySelector(`#qt-${q.id}`);
-            if (!el || el.childElementCount) continue;
-            try { await this.thumb(q.id, el); } catch { /* the thumbnail is decorative */ }
-        }
     },
 
-    // quiet visuals for the entry
-    async thumb(id, el) {
+    async matrixThumb(el) {
         const W = 220, H = 74;
-        if (id === 'spent') {
-            el.classList.add('q-thumb-map');
-            const m = createStoryMap(el);
-            const { flows } = await corridors('SPENT_11');
-            const col = cssVar('--un-blue-text');
-            const top = flows.sort((a, b) => b.w - a.w).slice(0, 10).map(d => ({ e: d.e, i: d.i, a: STATE.countryCoords[d.e], b: STATE.countryCoords[d.i], v: d.w, dagger: d.src === 'm', color: col, metric: 'weight' })).filter(d => d.a && d.b);
-            m.batch(() => { m.setFlows(top, {}); m.setView({ world: true, maxK: 1 }, 0); });   // the ten corridors draw on, once
-            return;
-        }
         const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('width', '100%').attr('height', H);
-        if (id === 'sources') {
-            const [la, li] = await Promise.all(['BAT_LA', 'BAT_LIION'].map(p => DataLoader.loadSummary(p)));
-            const yrs = d3.range(2016, 2025);
-            const rows = yrs.map(y => ({ y, la: la.world[y]?.x || 0, li: li.world[y]?.x || 0 }));
-            const x = d3.scaleBand().domain(yrs).range([0, W]).paddingInner(0.3);
-            const yy = d3.scaleLinear().domain([0, d3.max(rows, r => r.la + r.li)]).range([H - 12, 4]);
-            const g = svg.selectAll('g').data(rows).join('g').attr('transform', r => `translate(${x(r.y)},0)`);
-            g.append('rect').attr('width', x.bandwidth()).attr('y', r => yy(r.li)).attr('height', r => yy(0) - yy(r.li)).attr('fill', cssVar('--bc-li'));
-            g.append('rect').attr('width', x.bandwidth()).attr('y', r => yy(r.li + r.la)).attr('height', r => yy(r.li) - yy(r.li + r.la) - 0.8).attr('fill', cssVar('--bc-la'));
-            grow(g.selectAll('rect').nodes(), 'y', { base: yy(0), step: 40, order: el => yrs.indexOf(d3.select(el).datum()?.y) });
-            svg.append('text').attr('class', 'q-tl').attr('x', 0).attr('y', H - 1).text('2016');
-            svg.append('text').attr('class', 'q-tl').attr('x', W).attr('y', H - 1).attr('text-anchor', 'end').text('2024' + prov);
-        } else if (id === 'reports') {
-            const r = await twoReports('SPENT_11', 'weight');
-            const rows = r.top.slice(0, 3);
-            const vals = rows.flatMap(d => [d[r.xk], d[r.mk]]).filter(v => v > 0);
-            const x = d3.scaleLog().domain([d3.min(vals) / 1.5, d3.max(vals) * 1.5]).range([70, W - 6]);
-            const g = svg.selectAll('g').data(rows).join('g').attr('transform', (d, k) => `translate(0,${14 + k * 22})`);
-            g.append('text').attr('class', 'q-tl').attr('x', 0).attr('y', 4).text(d => `${d.e} → ${d.i}`);
-            g.filter(d => d[r.xk] > 0 && d[r.mk] > 0).append('line').attr('class', 'db-link').attr('x1', d => x(d[r.xk])).attr('x2', d => x(d[r.mk]));
-            g.filter(d => d[r.mk] > 0).append('circle').attr('class', 'db-m').attr('r', 4).attr('cx', d => x(d[r.mk]));
-            g.filter(d => d[r.xk] > 0).append('circle').attr('class', 'db-x').attr('r', 4).attr('cx', d => x(d[r.xk]));
-            fadeIn(g.nodes(), { step: 90 });
-        } else if (id === 'blind') {
-            const vis = await DataLoader.loadVisibility();
-            const w = vis.WORLD?.X?.['2024']?.w || {};
-            const keys = ['11', '12', '13', '14', '19', 'h5'];
-            const tot = d3.sum(keys, k => w[k] || 0) || 1;
-            let x0 = 0;
-            keys.forEach(k => {
-                const ww = W * (w[k] || 0) / tot;
-                svg.append('rect').attr('x', x0).attr('y', 22).attr('width', Math.max(0, ww - 1)).attr('height', 20)
-                    .attr('fill', k === 'h5' ? 'url(#qt-hatch)' : cssVar(`--hs-${k}`));
-                x0 += ww;
-            });
-            const pt = svg.append('defs').append('pattern').attr('id', 'qt-hatch').attr('width', 5).attr('height', 5).attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
-            pt.append('rect').attr('width', 5).attr('height', 5).attr('fill', cssVar('--nodata'));
-            pt.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 5).attr('stroke', cssVar('--nodata-line')).attr('stroke-width', 1.3);
-            svg.append('text').attr('class', 'q-tl').attr('x', 0).attr('y', 14).text(`8549.11 (lead-acid): ${pct((w['11'] || 0) / tot)} of export weight, 2024${prov}`);
-            svg.append('text').attr('class', 'q-tl').attr('x', 0).attr('y', 58).text('hatched = HS 2017 or earlier, no split');
-            grow(svg.selectAll('rect:not(pattern rect)').nodes(), 'x', { step: 60 });
-        } else if (id === 'jai') {
-            const flows = await DataLoader.loadFlows('SPENT_ALL', Y);
-            const saved = { preset: STATE.preset, metric: STATE.metric, year: STATE.year, basis: STATE.basis };
-            Object.assign(STATE, { preset: 'JAI', metric: 'weight', year: Y, basis: 'reported' });
-            let res;
-            try { res = MatrixView.compute(flows); } finally { Object.assign(STATE, saved); }
-            const n = res.order.length, cs = Math.min(3.2, (H - 4) / n - 0.6);
-            const pos = res.cells.filter(c => c.v > 0 && (c.state === 'value' || c.state === 'dagger')).map(c => Math.log(c.v));
-            const t = d3.scaleLinear().domain(d3.extent(pos)).range([0.15, 1]);
-            const ramp = d3.interpolateRgb(cssVar('--un-blue-lightest'), cssVar('--un-blue-dark'));
-            svg.selectAll('rect').data(res.cells).join('rect').attr('x', c => c.b * (cs + 0.6)).attr('y', c => 1 + c.a * (cs + 0.6))
-                .attr('width', cs).attr('height', cs)
-                .attr('fill', c => (c.state === 'nodata' ? cssVar('--grey-bg') : c.v > 0 ? ramp(t(Math.log(c.v))) : cssVar('--white')))
-                .attr('stroke', c => (c.state === 'dagger' || c.state === 'zero-dagger' ? cssVar('--grey') : 'none')).attr('stroke-width', 0.5);
-            svg.append('text').attr('class', 'q-tl').attr('x', n * (cs + 0.6) + 12).attr('y', 24).text('rows export to columns');
-            svg.append('text').attr('class', 'q-tl').attr('x', n * (cs + 0.6) + 12).attr('y', 38).text('grey = no data');
-            fadeIn(svg.selectAll('rect').nodes(), { step: 6, order: el => d3.select(el).datum()?.a ?? 0 });
+        const flows = await DataLoader.loadFlows('SPENT_ALL', Y);
+        const saved = { preset: STATE.preset, metric: STATE.metric, year: STATE.year, basis: STATE.basis };
+        Object.assign(STATE, { preset: 'JAI', metric: 'weight', year: Y, basis: 'reported' });
+        let res;
+        try { res = MatrixView.compute(flows); } finally { Object.assign(STATE, saved); }
+        const n = res.order.length, cs = Math.min(3.2, (H - 4) / n - 0.6);
+        const pos = res.cells.filter(c => c.v > 0 && (c.state === 'value' || c.state === 'dagger')).map(c => Math.log(c.v));
+        const t = d3.scaleLinear().domain(d3.extent(pos)).range([0.15, 1]);
+        const ramp = d3.interpolateRgb(cssVar('--un-blue-lightest'), cssVar('--un-blue-dark'));
+        svg.selectAll('rect').data(res.cells).join('rect').attr('x', c => c.b * (cs + 0.6)).attr('y', c => 1 + c.a * (cs + 0.6))
+            .attr('width', cs).attr('height', cs)
+            .attr('fill', c => (c.state === 'nodata' ? cssVar('--grey-bg') : c.v > 0 ? ramp(t(Math.log(c.v))) : cssVar('--white')))
+            .attr('stroke', c => (c.state === 'dagger' || c.state === 'zero-dagger' ? cssVar('--grey') : 'none')).attr('stroke-width', 0.5);
+        svg.append('text').attr('class', 'q-tl').attr('x', n * (cs + 0.6) + 12).attr('y', 24).text('rows export to columns');
+        svg.append('text').attr('class', 'q-tl').attr('x', n * (cs + 0.6) + 12).attr('y', 38).text('grey = no data');
+        fadeIn(svg.selectAll('rect').nodes(), { step: 6, order: el => d3.select(el).datum()?.a ?? 0 });
+    },
+
+    // Keep the source and scroll position in this history entry, out of shared URLs.
+    restoreProfilePosition() {
+        const back = history.state?.profileBack;
+        if (back?.hash !== location.hash || !this.el.querySelector('.country-profile')) return false;
+        const target = [...this.el.querySelectorAll('.country-profile a')].find(a => a.hash === back.href);
+        this.el.scrollTop = back.scroll;
+        target?.focus({ preventScroll:true });
+        return true;
+    },
+
+    async showProfile(root, params, current) {
+        const back = this.profileOrigin = history.state?.profileOrigin;
+        const replace = query => {
+            if (!current()) return;
+            history.replaceState(history.state, '', '#' + query);
+            this.onNavigate?.('replaced');
+        };
+        root.innerHTML = '<div class="bc" role="status">Loading country profile…</div>';
+        try {
+            const { mountProfile } = await import('./countryProfile.js');
+            if (!current()) return;
+            const observer = await mountProfile(root, params, current, replace, back);
+            if (current()) this._reportResize = observer;
+            else observer?.disconnect();
+        } catch (error) {
+            if (!current()) return;
+            console.error(error);
+            root.innerHTML = '<div class="bc" role="alert"><h1 id="comparison-h" tabindex="-1">Country profile unavailable</h1><button type="button">Retry</button></div>';
+            root.querySelector('button').onclick = () => this.showComparison(params);
         }
     },
 
-    // ── Layer 2: one question
+    // ── Layer 2: source comparison or one question
+    async showComparison(params) {
+        this.show();
+        this.cur = null;
+        const nav = this._nav;
+        this.el.querySelector('#page-home').classList.add('hidden');
+        const page = this.el.querySelector('#page-q');
+        page.classList.remove('hidden');
+        page.setAttribute('aria-labelledby', 'comparison-h');
+        const root = document.createElement('div');
+        const view = reportView(params);
+        if (view === 'profile') {
+            page.replaceChildren(root);
+            return this.showProfile(root, params, () => this._nav === nav);
+        }
+        const localNav = reportNav(view, params, STATE.countryNames);
+        page.replaceChildren(localNav.element, root);
+        const current = () => this._nav === nav;
+        const replace = query => {
+            if (!current()) return;
+            history.replaceState(history.state, '', '#' + query);
+            localNav.sync(query);
+            this.onNavigate?.('replaced');
+        };
+        root.innerHTML = '<div class="bc" role="status">Loading reports…</div>';
+        try {
+            if (view !== 'compare') {
+                await showReport(root, params, STATE.countryNames, current, replace, localNav.sync);
+                return;
+            }
+            const { rows, extracted, extraNames } = await loadComparison();
+            if (this._nav !== nav) return;
+            localNav.sync(params, { ...extraNames, ...STATE.countryNames });
+            const from = comparisonOrigin(params);
+            let reporter = params.get('reporter');
+            const notice = document.createElement('p');
+            notice.className = 'br-year-change';
+            notice.setAttribute('role','status');
+            if (from) {
+                notice.textContent = from === 'all' ? 'This comparison shows one year at a time. Opening 2024.'
+                    : `No comparison for ${from}. Showing 2024. Available years are 2022–2024.`;
+            }
+            mountComparison(root, rows, { ...extraNames, ...STATE.countryNames }, {
+                baselDate: extracted, tradeDate: STATE.buildInfo.extracted, economies: STATE.eco,
+                year: params.get('compare'), pair: params.get('pair'), scope: params.get('scope'), search: params.get('search'),
+                sort: params.get('sort'),
+            }, ({ year, pair, scope, search, sort }) => {
+                if (this._nav !== nav) return;
+                const query = new URLSearchParams({ compare: year, scope });
+                if (+year !== 2024) notice.textContent = '';
+                if (notice.textContent) query.set('fromYear',from);
+                if (pair) query.set('pair', pair);
+                if (search) query.set('search', search);
+                if (reporter && reporter === search) query.set('reporter', reporter);
+                else reporter = '';
+                if (sort && sort !== 'weight') query.set('sort', sort);
+                replace(query);
+            });
+            if (notice.textContent) root.querySelector('#comparison-h').after(notice);
+        } catch (err) {
+            if (this._nav !== nav) return;
+            console.error(err);
+            root.innerHTML = '<div class="bc" role="alert"><h1 id="comparison-h" tabindex="-1">Comparison unavailable</h1><p>The data could not be loaded. No figures are shown.</p><button type="button" class="br-retry">Retry</button></div>';
+            if (view !== 'compare') root.querySelector('h1').textContent = reportTitle(params) + ' unavailable';
+            root.querySelector('.br-retry').onclick = async () => {
+                if (!current()) return;
+                await this.showComparison(params);
+                if (page.contains(document.activeElement) || document.activeElement === document.body) page.querySelector('#comparison-h')?.focus({preventScroll:true});
+            };
+        }
+    },
+
     async showQuestion(id, params = {}) {
         const q = QUESTIONS.find(x => x.id === id);
         this.show();
         this.cur = id;
         const home = this.el.querySelector('#page-home'), el = this.el.querySelector('#page-q');
+        el.setAttribute('aria-labelledby', 'q-h');
         home.classList.add('hidden');
         el.classList.remove('hidden');
         const o = { ...q.defaults, ...Object.fromEntries(Object.entries(params).filter(([k, v]) => v && (k === 'pr' || k === 'me'))) };
@@ -317,6 +437,18 @@ export const Pages = {
         // the map engine is created once per page render (its element is new)
         this.map = null;
         await this.renderQ(id, o);
+        // A resize can move the labels above the points. Recompute the scale
+        // without replaying the entrance or changing the selected measure.
+        if (id === 'reports' && this.cur === id && this._o === o && this.isOpen()) {
+            const host = el.querySelector('#qp-chart');
+            let width = host.clientWidth;
+            this._reportResize = new ResizeObserver(() => {
+                if (!host.clientWidth || width === host.clientWidth || this.cur !== id) return;
+                width = host.clientWidth;
+                this.renderQ(id, this._o, false);
+            });
+            this._reportResize.observe(host);
+        }
     },
 
     async setSwitch(key, val) {
@@ -342,12 +474,12 @@ export const Pages = {
         this.el.querySelector('#qp-caption').classList.toggle('hidden', !on);
         this.el.querySelector('#qp-visual').classList.toggle('is-chart', !on);
     },
-    caption(t) { this.el.querySelector('#qp-caption').innerHTML = `${esc(t)} <strong>Source:</strong> UN Comtrade; UNCTAD calculations. <strong>Map:</strong> ${MAP_DISCLAIMER}`; },
+    caption(t) { this.el.querySelector('#qp-caption').innerHTML = `${esc(t)} <strong>Source:</strong> UN Comtrade; UNCTAD calculations. <strong>Map</strong> · ${MAP_DISCLAIMER}`; },
     setExplore(state) { this.el.querySelector('#qp-explore').setAttribute('href', explorerHash(state, this.cur)); },
     setNums(nums) { this.el.querySelector('#qp-nums').innerHTML = numsHtml(nums); },
     setText(ps) { this.el.querySelector('#qp-text').innerHTML = ps.map(p => `<p>${p}</p>`).join(''); },
 
-    async renderQ(id, o) {
+    async renderQ(id, o, animate = true) {
         const seq = (this._seq = (this._seq || 0) + 1);
         const nav = this._nav;
         const left = () => seq !== this._seq || nav !== this._nav || this.cur !== id;   // another page or switch since
@@ -400,13 +532,15 @@ export const Pages = {
             const top = im.list[0];
             // one total for the first two tiles: the weight recorded in the flows (exporter's report, or the importer's †);
             // the importer's share is of world imports (importers' own reports)
-            this.setNums([[String(c.n), `of the ${c.all.toLocaleString('en-US')} flows with a weight carry half of it`], [fmt(c.tot), `recorded in those flows, 2024${prov} (exporter’s report, † importer’s)`], [pct(top.v / im.tot), `${esc(nm(top.iso))}’s share of world imports (importers’ own reports)`]]);
+            const mappedShare = `${(100 * c.half / c.tot).toFixed(1)}%`;
+            const estimates = c.flows.slice(0, c.n).filter(d => d.wb === 'comtrade_estimate').length;
+            this.setNums([[String(c.n), `largest routes account for ${mappedShare} of mapped weight`], [fmt(c.tot), `total weight across ${c.all.toLocaleString('en-US')} routes, 2024${prov}`], [pct(top.v / im.tot), `${esc(nm(top.iso))}’s share of world imports by weight`]]);
             this.setText([
-                `<b>${c.n}</b> of the ${c.all.toLocaleString('en-US')} exporter-to-importer flows with a weight carry half of the weight of ${esc(phrase(p))} recorded in 2024${prov} (${fmt(c.tot)} in all).`,
+                `The <b>${c.n}</b> largest routes for ${esc(phrase(p))} account for <b>${mappedShare}</b> of the weight on the map.${estimates ? ` UN Comtrade estimated ${estimates} of those ${c.n} weights.` : ''}`,
                 `The largest importer by its own report was <b>${esc(prose(top.iso))}</b>, with ${pct(top.v / im.tot)} of world imports (the sum of importers’ own reports).`,
-                'Each arrow runs from the exporter to the importer; a dashed arrow (†) is the importer’s report, used where the exporter did not report for the year.',
+                'The map uses the exporter’s figure. A dashed arrow uses the importer’s figure where the exporter has no annual export data. Mt means million tonnes.',
             ]);
-            this.caption(`${p.label}, 2024${prov}, 20 largest directed flows by weight. Arrowheads point to the importer; dashed = the importer’s report (†).`);
+            this.caption(`${p.label}, 2024${prov}, 20 largest routes by weight. Arrows point to the importer. Dashed lines use import weights.`);
             this.setExplore({ product: o.pr, metric: 'weight', view: 'map', preset: 'GLOBAL' });
             reportsEl.innerHTML = reportsHtml('where-spent-go');
             this.extraSouthAsia();
@@ -416,13 +550,14 @@ export const Pages = {
             if (left()) return;
             this.useMap(false);
             chart.innerHTML = '';
-            await StoryCharts.gap(chart, chart, { product: o.pr, year: Y, metric: o.me, n: 12, grow: true });
+            await StoryCharts.gap(chart, chart, { product: o.pr, year: Y, metric: o.me, n: 12, grow: animate });
             if (left()) return;
-            this.setNums([[`${r.k + r.one} of ${r.n}`, 'largest flows: the reports differ by more than 25%, or only one side reported'],
-                [signed(r.diff), `importers’ total against exporters’ total, same ${r.both.toLocaleString('en-US')} flows`], [r.both.toLocaleString('en-US'), 'flows reported by both sides']]);
+            this.setNums([[`${r.k} of ${r.n}`, 'routes with a gap above 25%'],
+                [String(r.one), `routes with only one ${o.me} available`],
+                [signed(r.diff), `imports vs exports across all ${r.both.toLocaleString('en-US')} matched routes`]]);
             this.setText([
-                `Of the ${r.n} largest flows of ${esc(phrase(p))} in 2024${prov} (by ${o.me}), the two reports differ by more than 25% for <b>${r.k}</b> flows${r.one ? `, and only one side reported the other <b>${r.one}</b>` : ''}.`,
-                `On the ${r.both.toLocaleString('en-US')} flows that both sides reported, importers recorded <b>${fpct(Math.abs(r.diff))} ${r.diff >= 0 ? 'more' : 'less'}</b> in total than exporters (by ${o.me}).`,
+                `For <b>${r.k}</b> of the ${r.n} largest routes for ${esc(phrase(p))}, imports differed from exports by more than 25% of the export ${o.me}. The gap was 25% or less on ${r.n - r.k - r.one} routes.${r.one ? ` On ${r.one} routes, only one side’s ${o.me} was available.` : ''}`,
+                `Across all ${r.both.toLocaleString('en-US')} routes with positive ${o.me}s on both sides, total import ${o.me} was <b>${fpct(Math.abs(r.diff))} ${r.diff >= 0 ? 'higher' : 'lower'}</b> than total export ${o.me}.`,
                 twoReportsNote(o.me),
             ]);
             this.setExplore({ product: o.pr, metric: o.me, view: 'gap', preset: 'GLOBAL' });

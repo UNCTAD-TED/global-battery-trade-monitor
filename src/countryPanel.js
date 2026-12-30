@@ -1,3 +1,5 @@
+import { noProductSplit, tradeCoverage, reportedFigure } from './tradeLabels.js';
+import { economyFlag } from './economyFlag.js';
 import * as d3 from 'd3';
 import { CONFIG, STATE, METRIC_FORMAT, fmtMetric, isProvisional } from './config.js';
 import { DataLoader } from './dataLoader.js';
@@ -10,12 +12,21 @@ import { EASE_CSS } from './transitions.js';
 const DEV = { 1500: 'Developed economy', 1400: 'Developing economy' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nm = iso => STATE.countryNames[iso] || iso;
-const dag = s => (s === 'mirror' ? '<sup class="dag" title="Reported by partners (the economy did not report for this year)">†</sup>' : '');
+// Do not round a dominant partner to 100% while other partners still contribute.
+const shareText = ratio => ratio > 0 && ratio < .005 ? '&lt;1%' :
+    ratio >= .995 && ratio < 1 ? '&gt;99%' : `${Math.round(ratio * 100)}%`;
 
 // HHI from the shares of directed totals (spec 7.5; not SHC's net method).
 // Comtrade HS version codes in words (H6 = HS 2022)
 const HS_YEAR = { H0: '1992', H1: '1996', H2: '2002', H3: '2007', H4: '2012', H5: '2017', H6: '2022' };
 export const hsName = h => (HS_YEAR[h] ? `HS ${HS_YEAR[h]}` : 'an earlier HS version');
+
+export function partnerTotals(out, inn, metric) {
+    return {
+        x: d3.sum(out, row => metric === 'weight' ? row.mw : row.mv),
+        m: d3.sum(inn, row => metric === 'weight' ? row.xw : row.xv)
+    };
+}
 
 export function hhi(values) {
     const tot = d3.sum(values);
@@ -42,8 +53,8 @@ function estTotals(rec, metric) {
     return line('x', 'Exports') + line('m', 'Imports');
 }
 
-// The panel in two layers (user, 2026-11-05: "too much at once"): what is always shown (the economy, its two
-// totals and one sentence on its main partners), then tabs, one at a time: Partners, Over time, Both reports,
+// The panel in two layers: what is always shown (the economy, its two
+// totals), then tabs, one at a time: Partners, Over time, Both reports,
 // Notes (and Policy for Bangladesh). The tab chosen is kept from one economy to the next while the page is open.
 const TABS = [['partners', 'Partners'], ['trend', 'Over time'], ['reports', 'Two reports'], ['notes', 'Notes'], ['policy', 'Policy']];   // Policy: SMEP reports, Bangladesh only
 if (typeof document !== 'undefined') {
@@ -112,26 +123,31 @@ export const CountryPanel = {
         }
 
         // ── Totals
+        const noSplit = noProductSplit(iso,y,p.id);
+        const info = k => tradeCoverage(rec,k,iso,y,p.id);
         const kv = (k) => {
             const s = rec[k + 's'];
             if (!s || s === 'none') return '<span class="muted">No data</span>';
-            const v = metric === 'weight' ? rec[k + 'w'] : rec[k];
-            return `${fmtMetric(v)}${dag(s)}`;
+            const v = info(k)[metric];
+            if (noSplit && s === 'own' && !(v > 0)) return '<span class="muted">No HS split</span>';
+            if (v == null) return `<span class="muted">No ${metric}</span>`;
+            return esc(fmtMetric(v));
         };
         const other = metric === 'weight' ? 'value' : 'weight';
         const kvOther = (k) => {
             const s = rec[k + 's'];
             if (!s || s === 'none') return '';
-            const v = other === 'weight' ? rec[k + 'w'] : rec[k];
-            return METRIC_FORMAT[other].fmt(v);
+            if (s === 'own' && noSplit) return '';
+            if (info(k).status === 'no_product_entry') return 'No product entry';
+            const v = info(k)[other];
+            return v == null ? `No ${other}` : esc(METRIC_FORMAT[other].fmt(v));
         };
         // The partners' side of each total: importers' reports of this economy's exports, exporters' reports of its
         // imports. Shown under a total when the economy reported but its partners report something very different,
-        // or it recorded nothing while they did (user, 2026-11-05: China's imports read 0 while the map showed arcs
-        // into China; the map draws each flow from the exporter's report).
+        // or it recorded nothing while they did.
         const isW0 = metric === 'weight', estMode0 = STATE.basis === 'estimated';
-        const partnerSide = { x: d3.sum(out, d => (isW0 ? d.mw : d.mv) || 0), m: d3.sum(inn, d => (isW0 ? d.xw : d.xv) || 0) };
-        const ownOf = k => (isW0 ? rec[k + 'w'] : rec[k]) || 0;
+        const partnerSide = partnerTotals(out, inn, metric);
+        const ownOf = k => info(k)[metric];
         const differs = k => {
             if (estMode0 || rec[k + 's'] !== 'own' || !(partnerSide[k] > 0)) return false;
             const o = ownOf(k), pr = partnerSide[k];
@@ -139,18 +155,38 @@ export const CountryPanel = {
         };
         const partRep = k => (differs(k) ? `<div class="cp-sub cp-partrep">${k === 'x' ? 'Importers' : 'Exporters'} report ${fmtMetric(partnerSide[k])}</div>` : '');
         const noneLine = k => {
-            if (!differs(k) || ownOf(k) > 0) return '';
-            return `<div class="cp-hint cp-gapnote">${esc(nm(iso))} recorded no ${k === 'x' ? 'exports' : 'imports'} of these goods in ${y}, but its partners reported ${fmtMetric(partnerSide[k])} of ${k === 'x' ? 'imports from it' : 'exports to it'}. ${k === 'm' ? 'The lines into it on the map are those exporters’ reports' : 'The map uses its own (empty) report'}; the two sides are compared under “Two reports”.</div>`;
+            if (noSplit || !differs(k) || ownOf(k) > 0) return '';
+            const direction = k === 'x' ? 'exports' : 'imports';
+            const detail = isW0 && rec[k] > 0
+                ? `recorded ${direction} by value with ${ownOf(k) == null ? 'no weight available' : 'zero recorded weight'}`
+                : `recorded no ${direction} of this product`;
+            return `<div class="cp-hint cp-gapnote">${esc(nm(iso))} ${detail} in ${y}. See <b>Two reports</b> for the partner figures.</div>`;
+        };
+        const total = (k,label) => {
+            const source = rec[k+'s'] === 'own' ? 'Own report' : rec[k+'s'] === 'mirror' ? 'Partners’ reports' : '';
+            return `<div class="si-kpi-card ${k === 'x' ? 'exp' : 'imp'}">
+              <div class="cp-total-head"><div class="si-kpi-label">${label}</div><div class="cp-source${rec[k+'s'] === 'mirror' ? ' cp-mirror' : ''}">${source}</div></div>
+              <div class="si-kpi-value">${kv(k)}</div><div class="cp-sub">${kvOther(k)}</div>${partRep(k)}</div>`;
         };
         parts.push(`<div class="si-section">
             <div class="si-label">${esc(p.label)} &middot; ${y}${isProvisional(y) ? ' (provisional)' : ''}</div>
-            ${STATE.basis === 'estimated' ? '<div class="cp-asrep">Tiles show the values as reported; experimental estimates, where they change a total, follow below.</div>' : ''}
+            ${STATE.basis === 'estimated' ? '<div class="cp-asrep">Reported figures appear first. Experimental estimates follow where available.</div>' : ''}
             <div class="si-kpi-grid cols-2">
-              <div class="si-kpi-card exp"><div class="si-kpi-label">Exports</div><div class="si-kpi-value">${kv('x')}</div><div class="cp-sub">${kvOther('x')}</div>${partRep('x')}</div>
-              <div class="si-kpi-card imp"><div class="si-kpi-label">Imports</div><div class="si-kpi-value">${kv('m')}</div><div class="cp-sub">${kvOther('m')}</div>${partRep('m')}</div>
+              ${total('x','Exports')}${total('m','Imports')}
             </div>
+            ${noSplit ? `<div class="cp-hint">${hsName(hs)} gives no separate figure for this product.</div>` : ''}
+            ${['x','m'].some(k => info(k).status==='no_product_entry') ? '<div class="cp-hint cp-entry-note">A zero for a missing product entry is a display convention. Trade may have occurred.</div>' : ''}
             ${noneLine('x')}${noneLine('m')}
-            ${(rec.xs === 'mirror' || rec.ms === 'mirror') ? '<div class="cp-hint"><sup class="dag">†</sup> Sum of partners’ reports: this economy did not report this flow for the year.</div>' : ''}
+            ${['x','m'].map(k => {
+                const {weight,partial,estimated,namedGap} = info(k);
+                const caveats = [
+                    partial && weight>0 && 'some weights missing',
+                    estimated && weight!=null && 'includes UN Comtrade estimates',
+                    namedGap && 'total exceeds the weight on named routes'
+                ].filter(Boolean);
+                return caveats.length ? `<div class="cp-hint">${k==='x'?'Exports':'Imports'} · ${caveats.join(' · ')}</div>` : '';
+            }).join('')}
+            ${(rec.xs === 'mirror' || rec.ms === 'mirror') ? `<div class="cp-hint">Partners’ reports supply totals where ${esc(nm(iso))} did not report for ${y}.</div>` : ''}
             ${(rec.xflag || rec.mflag) && metric === 'weight' ? `<div class="cp-hint cp-flag">${rec.xflag && rec.mflag ? 'Both weights are' : rec.xflag ? 'The export weight is' : 'The import weight is'} flagged as unreliable (see Notes).</div>` : ''}
             ${estTotals(rec, metric)}
           </div>`);
@@ -160,12 +196,16 @@ export const CountryPanel = {
         const flagTxt = { missing: 'value without weight', partners: 'partner weights exceed the World total', unitvalue: 'unusual value per tonne' };
         if (rec.xflag) notes.push(`Exports: weight flagged as unreliable (${flagTxt[rec.xflag]}); left out of weight rankings and the world total.`);
         if (rec.mflag) notes.push(`Imports: weight flagged as unreliable (${flagTxt[rec.mflag]}); left out of weight rankings and the world total.`);
-        if (rec.xest) notes.push(`Exports: for ${Math.round(rec.xest * 100)}% of the value, the weight was estimated by UN Comtrade (not reported).`);
-        if (rec.mest) notes.push(`Imports: for ${Math.round(rec.mest * 100)}% of the value, the weight was estimated by UN Comtrade (not reported).`);
+        for (const k of ['x','m']) {
+            const share = rec[k+'est'];
+            if (share == null) continue;
+            const percent = share < 0.005 ? 'less than 1%' : Math.round(share * 100)+'%';
+            notes.push(`UN Comtrade estimated the weight for ${percent} of the ${k==='x'?'export':'import'} value in partner records.`);
+        }
 
         // ── Top partners and HHI by direction. The economy's own report where it reported (exports: its export
         // records; imports: its import records), so the shares are of the totals above; partners' reports (†) where
-        // it did not report (user, 2026-11-05). The map draws each flow from the exporter's report first, so a line on
+        // it did not report. The map draws each flow from the exporter's report first, so a line on
         // the map can differ. The experimental "estimated" view keeps the flows as on the map, with their estimates.
         const isW = metric === 'weight';
         const estMode = STATE.basis === 'estimated';
@@ -188,46 +228,50 @@ export const CountryPanel = {
             const head = isW ? rec[k + 'w'] : rec[k];
             const tot = !estMode && own && head > 0 ? Math.max(head, sumV) : sumV;   // own: shares of the total above
             const h = hhi(withV.map(pv));
-            const rows = withV.slice(0, 5).map(d => {
+            const rows = withV.slice(0, 5).map((d, index) => {
                 const partner = side === 'out' ? d.i : d.e;
                 const share = tot ? 100 * pv(d) / tot : 0;
                 const est = estMode && DataLoader.isEst(d, metric);
-                const mark = estMode ? d.src === 'm' : !own;
-                return `<div class="cp-prow"><span class="cp-pname">${esc(nm(partner))}${mark ? '<sup class="dag">†</sup>' : ''}${est ? '<sup class="est-badge est-mini">est</sup>' : ''}</span>
-                  <span class="cp-pbar"><span class="cp-pfill fc-${d.fc}" style="width:${share.toFixed(1)}%"></span></span>
-                  <span class="cp-pval">${est ? '≈' : ''}${fmtMetric(pv(d))}</span><span class="cp-ppct">${share > 0 && share < 0.5 ? '<1' : share.toFixed(0)}%</span></div>`;
-            }).join('') || '<div class="muted cp-line">No flows with data.</div>';
+                const mark = estMode && d.src === 'm' && !est;
+                return `<div class="cp-prow"><span class="cp-rank">${index + 1}</span><span class="cp-pname">${economyFlag(partner)}${esc(nm(partner))}${mark ? '<sup class="dag">†</sup>' : ''}${est ? '<sup class="est-badge est-mini">est</sup>' : ''}</span>
+                  <span class="cp-pbar" aria-hidden="true"><span class="cp-pfill" style="width:${share.toFixed(2)}%"></span></span>
+                  <span class="cp-pval">${est ? '≈' : ''}${fmtMetric(pv(d))}</span><span class="cp-ppct">${shareText(share/100)}</span></div>`;
+            }).join('') || '<div class="muted cp-line">No positive figures to rank.</div>';
             const first = withV[0] ? { iso: side === 'out' ? withV[0].i : withV[0].e, share: tot ? pv(withV[0]) / tot : 0 } : null;
-            const pre = fallback ? `<div class="cp-line cp-gapnote">${esc(nm(iso))} recorded none; as its partners report it (<sup class="dag">†</sup>):</div>` : '';
-            return { rows: pre + rows, h, n: withV.length, own, first, fallback };
+            const source = estMode ? 'Map figures' : !own ? 'Partners’ reports' : 'Own report';
+            const base = isW ? 'known weight' : 'trade value';
+            const key = own ? k : fk;
+            const missing = !estMode && isW ? arr.filter(d => d[key+'v'] > 0 && d[key+'w'] == null).length : 0;
+            const pre = withV.length ? `<div class="cp-line cp-base">${source} · share of ${base} (${esc(fmtMetric(tot))})</div>` : '';
+            const note = missing ? `<div class="cp-line cp-missing">${missing} ${missing === 1 ? 'partner has' : 'partners have'} a value but no weight.</div>` : '';
+            return { rows: pre + rows + note, h, n: withV.length, own, first, fallback, source };
         };
         const to = topList(out, 'out'), fr = topList(inn, 'in');
         const partNote = estMode
-            ? 'Partners: flows as on the map (the exporter’s report, or the importer’s †), with experimental estimates, so they can differ from the totals above.'
-            : `${to.own && fr.own ? 'Partners: this economy’s own report, so the shares are of the totals above (any rest has no partner given, or is a special area).'
-                : !to.own && !fr.own ? 'Partners: its partners’ reports (†), as this economy did not report.'
-                    : 'Partners: this economy’s own report where it reported, so the shares are of the totals above; its partners’ reports (†) where it did not.'} On the map each flow is drawn from the exporter’s report first, so a line there can differ.`;
-        // ── In one sentence, under the totals: the main partner each way
-        const pctTxt = s => (s > 0 && s < 0.005 ? '<1%' : `${Math.round(s * 100)}%`);
-        const lead = [
-            to.first ? `exports${to.fallback ? ' (as its partners report them)' : ''} mostly to <b>${esc(nm(to.first.iso))}</b> (${pctTxt(to.first.share)})` : '',
-            fr.first ? `imports${fr.fallback ? ' (as its partners report them)' : ''} mostly from <b>${esc(nm(fr.first.iso))}</b> (${pctTxt(fr.first.share)})` : '',
-        ].filter(Boolean);
-        if (lead.length) parts.push(`<p class="cp-lead">Main partners: ${lead.join('; ')}.</p>`);
+            ? 'Partner figures follow the map, including estimates where marked. † indicates an importer’s report used in the absence of annual export data.'
+            : 'The map uses the exporter’s report first. Partner rankings can therefore differ from the map.';
+        const leader = (list,dir,prep) => {
+            if (!list.first) return '';
+            const who = list.fallback ? 'as its partners report them' : list.source.toLowerCase();
+            return `<span>${dir} (${who}) ${prep} <b>${esc(nm(list.first.iso))}</b> · ${shareText(list.first.share)}</span>`;
+        };
+        const lead = [leader(to,'Exports','to'), leader(fr,'Imports','from')].filter(Boolean);
+        // Other tabs need the context. The Partners tab already lists these figures.
+        const partnerSummary = lead.length ? `<p class="cp-lead">Main partners by ${isW ? 'known weight' : 'value'}${lead.join('')}</p>` : '';
 
         const hhiTxt = (t) => (t.h == null ? '—' : `${d3.format(',')(t.h)} <span class="cp-band">of 10,000</span>`);
         const partnersHtml = `<div class="si-section">
-            <div class="si-label">Exports to (${to.n} ${to.n === 1 ? 'partner' : 'partners'})</div>${to.rows}
-            <div class="cp-hhi">Partner concentration (HHI): ${hhiTxt(to)}</div>
-            <div class="si-label cp-gap">Imports from (${fr.n} ${fr.n === 1 ? 'partner' : 'partners'})</div>${fr.rows}
-            <div class="cp-hhi">Partner concentration (HHI): ${hhiTxt(fr)}</div>
-            <div class="si-sublabel">${esc(partNote)} HHI (Herfindahl–Hirschman index) = the sum of the squared partner shares × 10,000 (10,000 = a single partner), by direction, all partners of the year, not only those on the map.</div>
+            <div class="si-label">Export destinations (${to.n} ${to.n === 1 ? 'partner' : 'partners'})</div>${to.rows}
+            <div class="cp-hhi">Partner concentration (<abbr title="Herfindahl–Hirschman index">HHI</abbr>): ${hhiTxt(to)}</div>
+            <div class="si-label cp-gap">Import origins (${fr.n} ${fr.n === 1 ? 'partner' : 'partners'})</div>${fr.rows}
+            <div class="cp-hhi">Partner concentration (<abbr title="Herfindahl–Hirschman index">HHI</abbr>): ${hhiTxt(fr)}</div>
+            <div class="si-sublabel">${esc(partNote)} The Herfindahl–Hirschman index (HHI) sums the squared percentage shares of all named partners in each direction. A single partner gives 10,000.</div>
           </div>`;
 
         // ── Time series: batteries vs spent batteries
         const trendHtml = `<div class="si-section"><div class="si-label">Batteries (HS 8507) and spent batteries (HS 8549.1 / 8548.10), ${METRIC_FORMAT[metric].label.toLowerCase()}, 2016–2024</div>
             <div id="cp-ts"></div>
-            <div class="si-sublabel">Points marked † are partners’ reports (the economy did not report). The chart shows reported values and weights only (no estimates).</div></div>`;
+            <div class="si-sublabel">Open points show partners’ reports where the economy did not report. This series excludes experimental estimates.</div></div>`;
 
         // ── Exporter's vs importer's reports
         const disc = (arr, side) => {
@@ -235,36 +279,36 @@ export const CountryPanel = {
             const gx = d => (isW ? d.xw : d.xv), gm = d => (isW ? d.mw : d.mv);
             // largest first by the measure shown (a flow with a value but no weight comes after those with one)
             const size = d => Math.max(gx(d) || 0, gm(d) || 0);
-            const rows = arr.filter(d => (d.xv || d.mv))
+            const rows = arr.filter(d => d.src !== 'e' && [d.xv,d.mv,d.xw,d.mw].some(v => v != null))
                 .sort((a, b) => size(b) - size(a) || Math.max(b.xv || 0, b.mv || 0) - Math.max(a.xv || 0, a.mv || 0)).slice(0, 8);
             if (!rows.length) return '<div class="muted cp-line">No records.</div>';
-            const f = (d, k) => METRIC_FORMAT[metric].fmt(k === 'x' ? gx(d) : gm(d));
-            const has = (d, k) => (k === 'x' ? gx(d) != null : gm(d) != null);
-            // an empty side: "no weight" when that side recorded the flow (a value) without a weight; "no record" when
-            // that economy reported for the year but not this flow; "did not report" otherwise (as in the pair history)
-            const missing = (d, k, who, fl) => `<span class="muted">${isW && ((k === 'x' ? d.xv : d.mv) || 0) > 0 ? 'no weight'
-                : DataLoader.reported(who, y, fl) ? 'no record' : 'did not report'}</span>`;
+            const cell = (d,side) => {
+                const key = side + (isW ? 'w' : 'v');
+                const label = esc(reportedFigure(d,key,y));
+                return d[key] == null ? `<span class="muted">${label}</span>` : label;
+            };
             // Dumbbell column on one log scale for the table: filled = exporter, open = importer.
             const vals = rows.flatMap(d => [gx(d), gm(d)]).filter(v => v > 0);
             const lx = vals.length ? d3.scaleLog().domain([d3.min(vals) / 1.3, d3.max(vals) * 1.3]).range([4, 60]) : null;
             const db = d => {
                 if (!lx) return '';
                 const a = gx(d) > 0 ? lx(gx(d)) : null, b = gm(d) > 0 ? lx(gm(d)) : null;
-                return `<svg width="64" height="12" aria-hidden="true">${a != null && b != null ? `<line class="db-link" x1="${a}" x2="${b}" y1="6" y2="6"/>` : ''}
+                return `<svg width="64" height="12" viewBox="0 0 64 12" aria-hidden="true">${a != null && b != null ? `<line class="db-link" x1="${a}" x2="${b}" y1="6" y2="6"/>` : ''}
                     ${b != null ? `<circle class="db-m" cx="${b}" cy="6" r="3.5"/>` : ''}${a != null ? `<circle class="db-x" cx="${a}" cy="6" r="3.5"/>` : ''}</svg>`;
             };
             return `<table class="si-table cp-disc"><thead><tr><th class="al">${side === 'out' ? 'To' : 'From'}</th><th class="ar">Exporter’s report</th><th class="ar">Importer’s report</th><th class="cp-db"><span class="sr-only">Both reports, log scale</span></th></tr></thead><tbody>
-              ${rows.map(d => `<tr><td class="al">${esc(nm(side === 'out' ? d.i : d.e))}${d.src === 'm' ? '<sup class="dag">†</sup>' : ''}</td>
-                 <td class="ar">${has(d, 'x') ? f(d, 'x') : missing(d, 'x', d.e, 'X')}</td>
-                 <td class="ar">${has(d, 'm') ? f(d, 'm') : missing(d, 'm', d.i, 'M')}</td>
+              ${rows.map(d => `<tr><td class="al">${economyFlag(side === 'out' ? d.i : d.e)}${esc(nm(side === 'out' ? d.i : d.e))}</td>
+                 <td class="ar">${cell(d,'x')}</td>
+                 <td class="ar">${cell(d,'m')}</td>
                  <td class="cp-db">${db(d)}</td></tr>`).join('')}
               </tbody></table>`;
         };
         const reportsHtml = `<div class="si-section">
-            <div class="si-label">Exporter’s and importer’s reports of the same flows, ${y}</div>
-            <div class="si-sublabel">${esc(twoReportsNote(metric))} No record: the economy reported for the year, but not this flow.${metric === 'weight' ? ' No weight: it reported the flow without a weight.' : ''} Did not report: no report from that economy for the year. <span class="cp-key"><i class="dot db-x"></i> exporter’s report <i class="dot db-m"></i> importer’s report (log scale)</span></div>
-            <div class="cp-subhead">Exports of ${esc(nm(iso))}</div>${disc(out, 'out')}
-            <div class="cp-subhead">Imports of ${esc(nm(iso))}</div>${disc(inn, 'in')}</div>`;
+            <div class="si-label">Up to eight partners by direction · ${y}</div>
+            <div class="cp-key"><i class="dot db-x"></i> Exporter <i class="dot db-m"></i> Importer · log scale</div>
+            <div class="cp-subhead">Exports from ${esc(nm(iso))}</div>${disc(out, 'out')}
+            <div class="cp-subhead">Imports into ${esc(nm(iso))}</div>${disc(inn, 'in')}
+            <div class="si-sublabel">No record means the pair is absent from the annual data.${metric === 'weight' ? ' No weight means only a value was reported.' : ''} ${esc(twoReportsNote(metric))}</div></div>`;
 
         // ── Policy timeline (BGD only)
         const tl = POLICY_TIMELINE[iso];
@@ -274,7 +318,7 @@ export const CountryPanel = {
               <div class="si-sublabel">Sources: ${esc(SOURCES.IS)}; ${esc(SOURCES.BVC)}.</div></div>` : '';
 
         // ── Notes on the figures (always at least the reading notes)
-        notes.push('<sup class="dag">†</sup> marks partners’ reports, used where this economy did not report.');
+        notes.push('HS stands for Harmonized System. Partner totals are used when the economy has no annual report for the direction shown.');
         const notesHtml = `<div class="si-section"><div class="si-label">Notes on these figures</div>${notes.map(t => `<div class="cp-line">${t}</div>`).join('')}
             <div class="si-sublabel">Weights of flagged economies are left out of rankings and world totals; see Methodology.</div></div>`;
 
@@ -282,12 +326,13 @@ export const CountryPanel = {
         const panels = { partners: partnersHtml, trend: trendHtml, reports: reportsHtml, notes: notesHtml, policy: policyHtml };
         const tabs = TABS.filter(([id]) => panels[id]);
         const cur = tabs.some(([id]) => id === this._tab) ? this._tab : 'partners';
-        const nNotes = notes.length - 1;   // the † line is always there
+        const nNotes = notes.length - 1;   // exclude the general reading note
         parts.push(`<div class="cp-tabs" role="tablist" aria-label="Details of ${esc(nm(iso))}">${tabs.map(([id, lab]) =>
             `<button class="cp-tab${id === cur ? ' active' : ''}" type="button" role="tab" id="cpt-${id}" aria-controls="cpp-${id}" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}" data-cptab="${id}">${lab}${id === 'notes' && nNotes ? ` <span class="cp-tab-n">${nNotes}</span>` : ''}</button>`).join('')}</div>`);
+        parts.push(partnerSummary);
         tabs.forEach(([id]) => parts.push(`<div class="cp-tabpanel" role="tabpanel" id="cpp-${id}" aria-labelledby="cpt-${id}" data-cppanel="${id}"${id === 'reports' ? ' data-id="cp-reports"' : ''}${id === cur ? '' : ' hidden'}>${panels[id]}</div>`));
 
-        const meta = `${region}${region ? ' · ' : ''}${DEV[eco.dev] || ''}${hs ? ` · reported in ${hsName(hs)}` : ''}`;
+        const meta = `${region}${region ? ' · ' : ''}${DEV[eco.dev] || ''}${hs ? ` · ${hsName(hs)}` : ''}`;
         return { html: parts.join(''), meta, series: { sb, ss } };
     },
 
@@ -332,7 +377,7 @@ export const CountryPanel = {
             gl.selectAll(null).data(s.d.filter(p => p.v > 0)).enter().append('circle')
                 .attr('class', p => `ts-pt ${s.cls}${p.m ? ' mirror' : ''}`)
                 .attr('cx', p => x(p.y)).attr('cy', p => ylog(p.v)).attr('r', 2.2)
-                .append('title').text(p => `${s.key} ${p.y}: ${fmtMetric(p.v)}${p.m ? ' †' : ''}`);
+                .append('title').text(p => `${s.key} ${p.y}: ${fmtMetric(p.v)}${p.m ? ' (partners’ reports)' : ''}`);
         });
         const lg = d3.select(el).append('div').attr('class', 'si-chart-legend ts-legend');
         series.forEach(s => lg.append('span').attr('class', 'si-legend-item')

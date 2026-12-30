@@ -1,0 +1,14 @@
+.br-mapsurface{position:relative;background:var(--unblue-bg);border:1px solid var(--grey-border)}
+.br-map{display:block;width:100%;height:auto;cursor:grab;touch-action:pan-y}
+.br-map:active{cursor:grabbing}
+.br-map .land.nohit{cursor:grab}
+.br-marker[role=button]{cursor:pointer}
+.br-symbol{stroke:var(--white);stroke-width:1.6px;fill-opacity:.9}
+.br-marker.is-active .br-symbol,.br-marker:focus-visible .br-symbol,.br-marker:hover .br-symbol{stroke:var(--un-yellow);stroke-width:4px;fill-opacity:1}
+.br-marker.br-transit:is(.is-active,:hover,:focus-visible) .br-symbol{stroke:var(--un-blue-darkest)}
+.br-marker text{font:700 16px var(--font);fill:var(--un-blue-darkest);paint-order:stroke;stroke:var(--white);stroke-width:4px;stroke-linejoin:round}
+.br-maptools{position:absolute;left:7px;bottom:7px;display:flex;gap:2px}
+.br-maptools button{font:600 13px var(--font);color:var(--un-blue-darkest);min-width:30px;height:30px;padding:0 7px;background:var(--white);border:1px solid var(--grey-rule);cursor:pointer}
+.br-maptip{position:absolute;right:7px;bottom:7px;background:var(--un-blue-darkest);color:var(--white);padding:6px 10px;font-size:13px;max-width:60%;pointer-events:none}
+.br-disclaimer{font-size:11px;color:var(--grey-text);margin:5px 0}
+.br-disclaimer summary{cursor:pointer}

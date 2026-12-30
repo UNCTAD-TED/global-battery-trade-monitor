@@ -6,7 +6,7 @@
     <script>/* the phone layout is chosen before the first paint (as in the Non-plastic dashboard; same query in src/config.js, PHONE_Q) */
     (function(){try{var d=document.documentElement,m=matchMedia,p=m("(max-width: 700px), (max-width: 1050px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)").matches;d.classList.toggle("phone",p);d.classList.toggle("land",p&&m("(orientation: landscape) and (max-height: 500px)").matches);}catch(e){}})();</script>
     <title>Global Battery Trade Monitor</title>
-    <meta name="description" content="Trade in batteries (HS 8507) and spent batteries (HS 8549.11–19; 8548.10 before HS 2022), 2016–2024. Source: UN Comtrade; UNCTAD calculations.">
+    <meta name="description" content="Explore UN Comtrade battery trade statistics, Basel Convention national reports and draft battery guidelines, and Stockholm Convention reporting on persistent organic pollutants.">
     <link rel="icon" href="assets/unctad-icon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,25 +18,34 @@
     <!-- ── Header: chevron, title, search, economies, text links; the 5px UN blue band under it ── -->
     <header id="main-header">
         <div class="header-title">
-            <button class="brand" type="button" data-act="home" title="Home: the questions" aria-label="Global Battery Trade Monitor: home">
+            <button class="brand" type="button" data-act="home" title="Home" aria-label="Global Battery Trade Monitor: home">
                 <img src="assets/unctad-icon.svg" alt="" class="header-logo">
+                <img src="assets/smep-logo.png" alt="Sustainable Manufacturing and Environmental Pollution Programme (SMEP), UN Trade and Development (UNCTAD) and UK International Development" class="home-partners">
             </button>
             <div class="header-text">
                 <p class="hdr-title">Global Battery Trade Monitor <span class="proto">Experimental</span></p>
-                <p class="hdr-sub">UNCTAD &middot; Trade in batteries (HS&nbsp;8507) and spent batteries (HS&nbsp;8549.1 / 8548.10), 2016&ndash;2024<span class="header-sources"> &middot; Source: UN&nbsp;Comtrade</span></p>
                 <nav id="crumbs" class="crumbs hidden" aria-label="Breadcrumb"></nav>
             </div>
+            <button id="page-guide-button" class="btn-line" type="button" aria-haspopup="dialog" title="How to use this page">Guide</button>
             <button id="btn-menu" class="hdr-icon" type="button" aria-label="Menu" aria-expanded="false" aria-controls="header-actions"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             <div class="header-actions" id="header-actions">
                 <div class="search hdr-search" id="search">
                     <input id="search-input" type="search" placeholder="Find an economy&hellip;" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-list" aria-label="Find an economy">
                     <ul id="search-list" class="search-list hidden" role="listbox" aria-label="Economies"></ul>
                 </div>
-                <nav class="mode-tabs" aria-label="Mode">
-                    <button class="btn-line mode-tab" type="button" data-act="home" data-mode="home">Home</button>
-                    <button class="btn-line mode-tab" type="button" data-act="stories" data-mode="story">Story</button>
-                    <button class="btn-line mode-tab" type="button" data-act="explore" data-mode="explore">Explore the data</button>
-                </nav>
+                <div class="task-nav" id="task-nav">
+                    <button id="task-nav-btn" class="btn-line task-nav-btn" type="button" aria-expanded="false" aria-controls="task-nav-menu">All tasks<svg viewBox="0 0 12 8" width="10" height="7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+                    <nav class="mode-tabs" id="task-nav-menu" aria-label="All tasks">
+                        <span class="task-nav-group" aria-hidden="true">Start</span>
+                        <button class="btn-line mode-tab" type="button" data-act="home" data-mode="home">Home</button>
+                        <button class="btn-line mode-tab" type="button" data-act="stories" data-mode="story">Story</button>
+                        <span class="task-nav-group" aria-hidden="true">Tasks</span>
+                        <button class="btn-line mode-tab" type="button" data-act="explore" data-mode="explore">Trace battery trade</button>
+                        <a class="btn-line mode-tab" data-mode="basel" href="#reports=national">Check national reports</a>
+                        <a class="btn-line mode-tab" data-mode="guidelines" href="#reports=issues">Compare battery guidelines</a>
+                        <a class="btn-line mode-tab" data-mode="pops" href="#reports=pops">Explore persistent organic pollutants</a>
+                    </nav>
+                </div>
                 <button class="btn-line" type="button" data-act="methodology">Methodology</button>
                 <button class="btn-line hdr-search" type="button" data-act="copy-link" title="Copy a link to exactly this view">Copy link</button>
             </div>
@@ -150,12 +159,11 @@
                     <section id="arc-modal" class="pair hidden" role="region" aria-labelledby="arc-modal-title">
                         <div class="panel-header">
                             <div class="panel-title-group">
-                                <p class="modal-kicker">Pair history: both directions, both reports</p>
                                 <h2 id="arc-modal-title" class="modal-title">&mdash;</h2>
                                 <p id="arc-modal-meta" class="sub">Pair history</p>
                             </div>
                             <div class="panel-acts">
-                                <button id="arc-export-btn" class="btn-line" type="button" title="Download this pair's history (CSV)">CSV</button>
+                                <button id="arc-export-btn" class="btn-line" type="button" title="Download both directions by year as comma-separated values (CSV)">CSV</button>
                                 <button id="arc-modal-close" class="btn-x btn-close" type="button" aria-label="Close the pair history">&times;</button>
                             </div>
                         </div>
@@ -168,9 +176,10 @@
                             <div class="panel-title-group">
                                 <h2 id="panel-country-name">&mdash;</h2>
                                 <div id="panel-country-meta" class="sub">&mdash;</div>
+                                <a id="panel-profile" class="profile-link">Country profile →</a>
                             </div>
                             <div class="panel-acts">
-                                <button id="panel-export-btn" class="btn-line" type="button" title="Download this economy's flows, all years (CSV)">CSV</button>
+                                <button id="panel-export-btn" class="btn-line" type="button" title="Download this economy’s flows for all years as comma-separated values (CSV)">CSV</button>
                                 <button id="panel-close-btn" class="btn-x" type="button" title="Close" aria-label="Close the economy panel">&times;</button>
                             </div>
                         </div>
@@ -234,7 +243,7 @@
         <div class="modal-card methodology-card" role="dialog" aria-label="Methodology and data notes">
             <div class="modal-header">
                 <div class="modal-heads">
-                    <p class="modal-kicker">Global Battery Trade Monitor (v1, prototype)</p>
+                    <p class="modal-kicker">Global Battery Trade Monitor</p>
                     <h2 class="modal-title">Methodology and data notes</h2>
                 </div>
                 <button id="methodology-modal-close" class="btn-line btn-close" type="button" aria-label="Close">Close</button>

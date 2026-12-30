@@ -58,7 +58,25 @@ export const ProductDock = {
         const tabs = document.getElementById('group-tabs');
         tabs.innerHTML = [['BAT', 'Batteries', 'Batteries (HS 8507), new or used'], ['SPENT', 'Spent batteries', 'Spent batteries (HS 8549.1 / 8548.10)']]
             .map(([g, l, t]) => `<button class="btn-toggle ${g === group ? 'active' : ''}" data-ctl="group" data-val="${g}" type="button" aria-pressed="${g === group}" title="${esc(t)}">${l}</button>`).join('');
-        const tot = await this.totals(group, year, metric);
+        let tot;
+        try {
+            tot = await this.totals(group, year, metric);
+        } catch {
+            if (seq !== this._seq) return;
+            document.getElementById('pizza').replaceChildren();
+            document.getElementById('pizza-note').textContent = '';
+            document.getElementById('dock-note').textContent = '';
+            const list = document.getElementById('slice-list');
+            list.innerHTML = '<p role="alert">Product breakdown could not be loaded.</p><button class="row" type="button" data-retry-products>Retry</button>';
+            const retry = list.querySelector('button');
+            retry.onclick = async () => {
+                retry.disabled = true;
+                await (this._p = this.render());
+                if (document.activeElement===document.body && !tabs.closest('.hidden'))
+                    list.querySelector('[data-retry-products], [aria-pressed="true"]')?.focus();
+            };
+            return;
+        }
         if (seq !== this._seq) return;
         const tree = TREE[group];
         const rootV = tot[tree.root] || 0;
@@ -154,7 +172,8 @@ export const ProductDock = {
             const on = id === cur;
             const sub = id === 'BAT_LA_START' || id === 'BAT_LA_OTHER';
             const share = rootV && v != null ? 100 * v / rootV : null;
-            const vtxt = v == null ? `<abbr title="This code exists from 2022 (HS 2022)">from 2022</abbr>` : `${fmtMetric(v)}${id !== STATE.products.groups[group].default && share != null ? ` · ${share < 10 ? share.toFixed(1) : Math.round(share)}%` : ''}`;
+            const vtxt = v == null ? (DataLoader.productYears(id).includes(year)
+                ? 'Unavailable' : '<abbr title="This code exists from 2022 (HS 2022)">from 2022</abbr>') : `${fmtMetric(v)}${id !== STATE.products.groups[group].default && share != null ? ` · ${share < 10 ? share.toFixed(1) : Math.round(share)}%` : ''}`;
             const col = COLOR[id] ? `var(${COLOR[id]})` : 'var(--grey-text)';
             return `<button class="row ${on ? 'on' : ''} ${sub ? 'sub' : ''} ${v == null ? 'dim' : ''}" type="button" data-ctl="product" data-val="${id}" aria-pressed="${on}" title="${esc(q.label)}" style="--c:${col}">
                 <span class="sw" style="background:${COLOR[id] ? col : 'transparent'}"></span><span class="nm">${esc(SHORT[id] || q.label)}</span><span class="vl">${vtxt}</span>

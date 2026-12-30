@@ -9,7 +9,7 @@ const inline = s => esc(s)
     .replace(/`(.+?)`/g, '<code>$1</code>');
 
 // Minimal Markdown: headings, paragraphs, lists (one level, with continuation lines), tables.
-export function renderMarkdown(src) {
+export function renderMarkdown(src, tradeNote = '') {
     const lines = src.replace(/\r/g, '').split('\n');
     const out = [];
     let i = 0;
@@ -19,7 +19,12 @@ export function renderMarkdown(src) {
         let m;
         if ((m = l.match(/^(#{1,4})\s+(.*)$/))) {
             const lv = m[1].length;
-            if (lv > 1) out.push(`<h${lv + 1} class="method-section-title">${inline(m[2])}</h${lv + 1}>`);
+            if (lv > 1) {
+                const section = m[2].match(/^(\d+[a-z]?(?:\.\d+)?)\.?\s/)?.[1];
+                const anchor = section ? ` data-method="${section}"` : '';
+                out.push(`<h${lv + 1} class="method-section-title"${anchor}>${inline(m[2])}</h${lv + 1}>`);
+                if (section === '1' && tradeNote) out.push(`<p class="method-note">${esc(tradeNote)}</p>`);
+            }
             i++; continue;
         }
         if (l.startsWith('|')) {
@@ -53,14 +58,34 @@ export function renderMarkdown(src) {
     return out.join('\n');
 }
 
+// Section numbers refer to docs/METHODOLOGY.md. Keep the full document
+// available when opening a report, with its own methods in view first.
+const sections = {
+    profile: '5.1', compare: '12', national: '13', coverage: '13', codes: '13', records: '13',
+    classification: '14', facilities: '14', transit: '14',
+    pops: '15', pcb: '15.1', pfas: '15.2', management: '15.3', circular: '15.4',
+    library: '15a', issues: '15a.1', paragraphs: '15a.2', redline: '15a.3',
+};
+
 export const Methodology = {
     html(buildInfo) {
-        // this version in words (the build's parameter names are in build_info.json, not shown to readers)
-        const rule = buildInfo?.reconcile_mode === 'exporter_first' ? ' Each flow is the exporter’s report, or the importer’s report (†) where the exporter did not report.' : '';
-        const wts = buildInfo?.weights?.country_total === 'partner_sum' ? ' Weights as reported; an economy’s total weight is the sum of its partner rows.' : ' Weights as reported.';
-        const extra = buildInfo
-            ? `<p class="method-note"><strong>This version:</strong> data extracted from UN Comtrade on ${longDate(buildInfo.extracted)}.${rule}${wts}${buildInfo.estimation ? ' Experimental estimates are shown only in the Estimated view.' : ''}</p>`
-            : '';
-        return extra + renderMarkdown(md);
+        if (!buildInfo) return renderMarkdown(md);
+        const notes = [`Trade data extracted on ${longDate(buildInfo.extracted)}.`];
+        if (buildInfo.reconcile_mode === 'exporter_first') {
+            notes.push('The reported trade map uses the exporter’s figures. It uses the importer’s figures (†) when the exporter has no annual export data.');
+        }
+        if (buildInfo.weights?.country_total === 'partner_sum') notes.push('In Trade flows, an economy’s reported weight is the sum of its partner rows. Country profile uses a separate weight check for all spent batteries (section 5.1).');
+        if (buildInfo.estimation) notes.push('The Monitor’s experimental estimates appear only in the Estimated view.');
+        return renderMarkdown(md, notes.join(' '));
+    },
+
+    position(body, view) {
+        const section = sections[view];
+        const heading = section && body.querySelector(`[data-method="${section}"]`);
+        // Scroll only the dialog. Do not change the URL or the page underneath.
+        body.scrollTop = heading
+            ? body.scrollTop + heading.getBoundingClientRect().top - body.getBoundingClientRect().top - 14
+            : 0;
+        body.setAttribute('aria-label', heading ? `Methodology, ${heading.textContent}` : 'Methodology text');
     },
 };

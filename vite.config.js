@@ -14,6 +14,12 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: { main: 'index.html' },
+      // Cache the snapshot separately so ordinary UI updates can reuse it.
+      output: {
+        manualChunks(id) {
+          if (id.endsWith('/src/summaryCoverage.json')) return 'summary-coverage';
+        },
+      },
     },
   },
 });

@@ -1,12 +1,12 @@
 # Global Battery Trade Monitor (prototype)
 
-An UNCTAD dashboard on trade in batteries (HS 8507) and spent batteries (HS 8549.1, and 8548.10 before HS 2022), 2016–2024. It shows both reports of each flow: the exporting economy's and the importing economy's, as reported to UN Comtrade.
+This UNCTAD dashboard covers trade in batteries (HS 8507) and spent batteries (HS 8549.1, previously 8548.10), Basel Convention reporting and battery guidelines, and Stockholm Convention reports on persistent organic pollutants.
 
 **Site:** https://unctad-ted.github.io/global-battery-trade-monitor/ (the edition prepared for the Basel Convention meeting).
 
-- **Start with a question:** where batteries come from, where spent batteries go, whether the two reports agree, and what the statistics cannot see.
-- **Explore the data:** a map of directed flows, the two reports side by side, a table, and economy panels. Every view can be downloaded as CSV.
-- 2024 data are provisional. Figures are UNCTAD calculations from UN Comtrade data.
+- **Trade flows** compares exporters’ and importers’ reports to UN Comtrade for 2016–2024. Figures for 2024 are provisional. CSV downloads are available where indicated.
+- **Country profile** checks annual and monthly net weights for all spent batteries. A reported World weight takes priority for each code. Trade flows sums partner weights, so the views can differ. See section 5.1 of [Methodology](docs/METHODOLOGY.md).
+- **Basel and Stockholm reports** provide national reporting records. Basel reporting for 2025 is incomplete. Missing records cannot establish zero trade or non-compliance. Reported controls and draft text do not determine the legal status of a shipment.
 
 ## Run it locally (Node 20+)
 
@@ -17,7 +17,7 @@ npm run dev            # the full edition
 npm run build:basel    # writes dist-basel/ (what is published)
 ```
 
-The data the site reads are in `public/data/` (JSON, built from UN Comtrade).
+The site reads a fixed snapshot in `public/data/`. The annotations in `src/summaryCoverage.json` belong to that snapshot. Keep them together when deploying. If you replace the summary or flow data, regenerate and validate the annotations against the same reporting sides before building. See [Methodology, section 5](docs/METHODOLOGY.md#5-weights) for the coverage rules.
 
 ## Publishing
 
@@ -25,6 +25,6 @@ Every push to `main` builds the Basel edition and publishes it to GitHub Pages (
 
 ## Source and disclaimer
 
-Source: UN Comtrade; UNCTAD calculations.
+Sources include UN Comtrade, Basel Convention national reports and battery guidelines consultation documents, and Stockholm Convention national reports. Trade figures are UNCTAD calculations.
 
 The boundaries and names shown and the designations used on the maps do not imply official endorsement or acceptance by the United Nations. Dotted and dashed boundary lines represent approximate borders for which the final status has not yet been determined.

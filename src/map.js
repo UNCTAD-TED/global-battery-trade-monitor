@@ -13,6 +13,7 @@ import { motionDuration as md, prefersReducedMotion, MS, EASE } from './motion.j
 // nodes = total trade (blue net exporter, red net importer), hatched nodes for flagged weights, moving dots
 // along the selected economy's corridors (none under reduced motion).
 const P = 'm';   // pattern id prefix
+const CLICK_SLOP = 4; // CSS pixels, independent of the zoom level and device pixel ratio
 
 // Marks that leave (arcs, arrowheads, labels) fade out and are then removed for certain. d3's transition.remove()
 // skips the removal while another transition is active or pending on the element, and the arcs' opacity
@@ -78,18 +79,24 @@ export const TradeMap = {
             .attr('aria-hidden', 'true')
             .attr('focusable', 'false');
         this.gfx = this.fx.append('g');
-        // While the map moves (a camera glide, the wheel, a drag) nothing on it reacts to the pointer: Chrome tests the
-        // pointer against the map after every frame, and over a large economy that meant walking its whole outline
-        // (and mouse-overs drawing hover outlines under a still pointer). A click without a drag is not affected.
+        // Keep the land clickable during wheel zoom (including D3's idle delay)
+        // and camera transitions. Only skip hit testing during a real pan.
+        let press;
+        const endPan = () => { press = null; this._moving(false); };
         this.zoomBehavior = d3.zoom()
             .scaleExtent([0.8, 12])
-            .on('start.still', (event) => { const se = event.sourceEvent; if (!se || se.type === 'wheel') this._moving(true); })
-            .on('end.still', () => this._moving(false))
+            .clickDistance(CLICK_SLOP)
+            .on('start.still', ({sourceEvent}) => {
+                press = sourceEvent?.type === 'mousedown' ? [sourceEvent.clientX, sourceEvent.clientY] : null;
+            })
+            .on('end.still', endPan)
             .on('end.detail', (event) => setBorderDetail(this.g.select('.land-layer'), event.transform.k))   // finer border line once the map rests
             .on('zoom', (event) => {
                 this.g.attr('transform', event.transform);
                 this.gfx.attr('transform', event.transform);
-                if (event.sourceEvent && /move/.test(event.sourceEvent.type)) this._moving(true);   // a drag that moves
+                const e = event.sourceEvent;
+                if (e?.type === 'touchmove' || (e?.type === 'mousemove' && press &&
+                    Math.hypot(e.clientX - press[0], e.clientY - press[1]) > CLICK_SLOP)) this._moving(true);
                 this._pendingZoomK = event.transform.k;
                 if (this._zoomRaf) return;
                 this._zoomRaf = requestAnimationFrame(() => {
@@ -110,25 +117,54 @@ export const TradeMap = {
             });
         this.svg.call(this.zoomBehavior).on('dblclick.zoom', null);
         this.svg.on('click', (event) => {
+            if (event.target.classList?.contains('sphere')) {
+                const iso = this._nearCoast(event);
+                if (iso) {
+                    document.dispatchEvent(new CustomEvent('bm:country-click', { detail: iso }));
+                    return;
+                }
+            }
             if (event.target === this.svg.node() || event.target.classList?.contains('sphere') || event.target.classList?.contains('graticule')) {
                 document.dispatchEvent(new CustomEvent('bm:background-click'));
             }
         });
-        // Touch (mobile M06): arcs are 1–3 px wide and the dots 5–7 px, so a finger often lands beside them, on the
-        // land under them. On a tap that hits neither, the nearest dot within 16 px, or else the nearest arc within
-        // 12 px (away from its ends), is chosen from the computed geometry. Nothing is added to the map and nothing
-        // runs per frame; a mouse click is unchanged.
+        // Recover if switching windows or cancelling the gesture prevents
+        // D3 from receiving its normal end event. The SVG is created once.
         const svgNode = this.svg.node();
+        window.addEventListener('blur', endPan);
+        window.addEventListener('pointercancel', endPan, true);
+        window.addEventListener('pointerup', endPan, true);
+        // Only use the wider finger target when a tap misses the actual
+        // economy, dot and arc. A pen can point precisely, like a mouse.
         svgNode.addEventListener('pointerdown', (e) => { this._ptype = e.pointerType; }, { capture: true, passive: true });
         svgNode.addEventListener('click', (e) => {
-            if (this._ptype !== 'touch' && this._ptype !== 'pen') return;
-            if (e.target.closest?.('.trade-arc, .node-layer')) return;   // a direct hit
+            if ((e.pointerType || this._ptype) !== 'touch') return;
+            if (e.target.closest?.('.trade-arc, .node-layer, .land:not(.nohit)')) return;   // a direct hit
             const hit = this._touchHit(e);
             if (!hit) return;
             e.stopPropagation();
             if (hit.iso) document.dispatchEvent(new CustomEvent('bm:country-click', { detail: hit.iso }));
             else document.dispatchEvent(new CustomEvent('bm:arc-click', { detail: { e: hit.e, i: hit.i } }));
         }, true);
+    },
+
+    // At world scale a narrow island can be only a few pixels across. On
+    // water only, accept nearby land if the surrounding pixels identify a
+    // single economy. Never override a direct hit or guess between neighbours.
+    _nearCoast({clientX, clientY}) {
+        const map = this.svg.node();
+        let found;
+        for (const radius of [2, CLICK_SLOP]) {
+            for (let i = 0; i < 8; i++) {
+                const a = i * Math.PI / 4;
+                const el = document.elementFromPoint(clientX + radius * Math.cos(a), clientY + radius * Math.sin(a));
+                if (el?.ownerSVGElement !== map || !el.classList.contains('land')) continue;
+                const iso = isoOf(d3.select(el).datum());
+                if (!STATE.eco[iso] || (found && found !== iso)) return null;
+                found = iso;
+            }
+        }
+        return found;
     },
 
     // the dot or arc nearest to a tap, in the map's own units (see the touch note in init2D)
@@ -521,6 +557,17 @@ export const TradeMap = {
         // Greedy placement: biggest nodes first, skip labels that would overlap one already placed.
         const fs = labelFs(k);
         const boxes = [];
+        // Protect nearby economy centres even when the current top flows
+        // give them no marker. Prefer the side with more room to click.
+        const centres = Object.keys(STATE.countryCoords).filter(iso => STATE.eco[iso]).map(proj);
+        const clearance = (b, x0) => {
+            let room = 5 * fs;
+            for (const [x,y] of centres) {
+                if (x >= b[0] && x <= b[2] && y >= b[1] - 3/k && y <= b[3] + 3/k)
+                    room = Math.min(room, Math.abs(x - x0));
+            }
+            return room;
+        };
         const labelSet = new Set();
         const side = {};
         const zt = this.svg ? d3.zoomTransform(this.svg.node()) : d3.zoomIdentity;
@@ -536,7 +583,8 @@ export const TradeMap = {
             const right = [pt[0] + r + 4, y0, pt[0] + r + 4 + w, y0 + fs * 1.25];
             const left = [pt[0] - r - 4 - w, y0, pt[0] - r - 4, y0 + fs * 1.25];
             const free = b => !boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-            const b = [right, left].find(c => inView(c) && free(c));
+            const b = [right, left].filter(c => inView(c) && free(c))
+                .sort((a,b) => clearance(b,pt[0]) - clearance(a,pt[0]))[0];
             if (!b) continue;
             side[iso] = b === right ? 'r' : 'l';
             boxes.push(b);
@@ -564,8 +612,10 @@ export const TradeMap = {
     _k() { return this.svg ? d3.zoomTransform(this.svg.node()).k : 1; },
 
     _arcOpacity(d) {
-        if (this.highlightKey) return `${d.e}|${d.i}` === this.highlightKey ? 0.95 : 0.08;
-        return 0.75;
+        // Short routes can sit under the economy markers. Keep the rest of the
+        // network readable when a route is pinned or previewed in the sidebar.
+        if (this.highlightKey) return `${d.e}|${d.i}` === this.highlightKey ? 1 : 0.56;
+        return 0.94;
     },
 
     // Arrowhead at the importer end; the tip stops at the node edge. Runs on every zoom frame, so it reads nothing
@@ -594,7 +644,7 @@ export const TradeMap = {
     },
 
     // "Double entry" on the map: the importer's report of a selected flow was drawn beside its arc as an
-    // outlined strand. Switched off (user, 2026-11-06: "an additional line which is not needed"); both reports are
+    // outlined strand. Switched off. Both reports are
     // in the flow's history, which opens on the same click. Set TWIN_ON to true to draw it again.
     _renderTwin(key) {
         if (!this.g) return;

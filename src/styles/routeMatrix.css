@@ -1,0 +1,169 @@
+/* Route matrix: reporters (rows) by reporting systems (columns), one common scale. Owned styles live under .rm. */
+/* the container is the caller's detail pane: a container query cannot target the element that is the container */
+.bc-detail { container-type: inline-size; }
+.rm {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr) minmax(0, 1fr) minmax(6rem, 7.5rem);
+    grid-template-rows: auto auto auto auto;
+    column-gap: .75rem;
+    row-gap: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    font: 13px/1.3 var(--font);
+    color: var(--grey-dark);
+    font-variant-numeric: tabular-nums;
+}
+.rm *, .rm *::before, .rm *::after { box-sizing: border-box; }
+
+/* explicit positions (DOM order is bx, bm, cx, cm) */
+.rm-h-b { grid-area: 1 / 2; } .rm-h-c { grid-area: 1 / 3; } .rm-h-d { grid-area: 1 / 4; }
+.rm-l-x { grid-area: 2 / 1; } .rm-l-m { grid-area: 3 / 1; } .rm-l-n { grid-area: 4 / 1; }
+.rm [data-field="bx"] { grid-area: 2 / 2; } .rm [data-field="bm"] { grid-area: 3 / 2; }
+.rm [data-field="cx"] { grid-area: 2 / 3; } .rm [data-field="cm"] { grid-area: 3 / 3; }
+.rm-d-x { grid-area: 2 / 4; } .rm-d-m { grid-area: 3 / 4; }
+.rm-n-b { grid-area: 4 / 2; } .rm-n-c { grid-area: 4 / 3; }
+
+.rm-head {
+    padding: 0 0 .25rem; border-bottom: 1px solid var(--grey-rule);
+    font-weight: 600; font-size: 12.5px; line-height: 1.2; min-width: 0; overflow-wrap: anywhere;
+}
+.rm-head small { display: block; font-weight: 400; font-size: 11.5px; color: var(--grey-text); }
+.rm-sr {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+.rm-h-d { text-align: right; }
+
+.rm-rowlbl {
+    padding: .4rem 0; border-bottom: 1px solid var(--grey-border); min-width: 0;
+    display: flex; flex-direction: column; justify-content: center; align-self: stretch;
+}
+.rm-rowlbl strong { font-size: 12.5px; font-weight: 600; }
+.rm-who {
+    color: var(--grey-text); overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+
+/* a cell is a button: value, bar, then notes, so tracks align across the row */
+.rm .rm-cell {
+    appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: .25rem;
+    min-width: 0; margin: 0; padding: .4rem .5rem;
+    background: transparent; border: 1px solid transparent; border-bottom: 1px solid var(--grey-border);
+    border-radius: 2px; position: relative;
+}
+.rm .rm-cell::after {
+    content: ''; position: absolute; right: .35rem; top: .4rem; width: 6px; height: 6px;
+    border-right: 1.5px solid var(--grey-text); border-bottom: 1.5px solid var(--grey-text);
+    transform: rotate(45deg); opacity: .7;
+}
+.rm .rm-cell[aria-expanded="true"]::after { transform: rotate(225deg); top: .55rem; }
+.rm .rm-cell:hover { background: var(--unblue-bg); border-color: var(--un-blue-light); }
+.rm .rm-cell[aria-expanded="true"] { background: var(--sel-wash); border-color: var(--sel); }
+.rm .rm-cell:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
+
+/* fixed line box and no wrapping keep every track at the same Y across a row, whatever notes follow */
+.rm .bc-val {
+    display: block; padding-right: .9rem; font-size: 14px; font-weight: 600; line-height: 18px; height: 18px;
+    white-space: nowrap; color: var(--sel, var(--un-blue-light));
+    text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.rm .rm-cell:hover .bc-val, .rm .rm-cell:focus-visible .bc-val { text-decoration-style: solid; }
+.rm .is-missing .bc-val { font-weight: 400; font-size: 13px; color: var(--grey-text); }
+
+.rm .bc-track {
+    display: block; width: 100%; height: 9px; background: var(--grey-faint); border-bottom: 1px solid var(--grey-rule);
+    position: relative; overflow: hidden;
+}
+.rm .bc-track.is-zero { border-left: 2px solid var(--grey-dark); }
+.rm .is-missing .bc-track { background: transparent; border: 1px dashed var(--nodata-line); height: 9px; }
+.rm .bc-fill {
+    display: block; height: 100%; min-width: 0; background: var(--rep-x);
+    transform-origin: left center; animation: rm-grow .35s ease-out both;
+}
+.rm .bc-fill.is-m { background: var(--rep-m); }
+.rm .bc-fill.is-est {
+    background: repeating-linear-gradient(135deg, var(--est) 0 3px, var(--white) 3px 5px);
+    outline: 1px solid var(--est); outline-offset: -1px;
+}
+@keyframes rm-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.rm .bc-barlbl { display: flex; flex-wrap: wrap; gap: .15rem .35rem; min-width: 0; font-size: 11.5px; line-height: 1.2; }
+.rm .bc-barlbl:empty { display: none; }
+.rm .bc-estnote { font-style: normal; color: var(--est); }
+.rm .bc-source-missing { color: var(--caveat); }
+.rm .bc-flags { display: inline-flex; flex-wrap: wrap; gap: .2rem; min-width: 0; }
+.rm .rm-flag {
+    padding: 0 .3rem; border: 1px solid var(--caveat); color: var(--caveat); border-radius: 2px;
+    background: var(--white); max-width: 100%; overflow-wrap: anywhere;
+}
+
+/* deltas: arithmetic only */
+.rm-delta {
+    min-width: 0; padding: .4rem 0; border-bottom: 1px solid var(--grey-border);
+    display: flex; flex-direction: column; justify-content: center; text-align: right; align-self: stretch;
+}
+.rm-delta { position: relative; gap: 3px; }
+.rm-dlead { display: none; color: var(--grey-text); font-size: 11.5px; }
+.rm-dval { font-size: 13.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.rm-delta.is-none .rm-dval { font-weight: 400; color: var(--grey-text); }
+.rm-delta.is-ranked .rm-dval { color: var(--un-blue-dark); font-weight: 700; }
+.rm-delta.is-ranked .rm-dfill { background: var(--un-blue-dark); }
+/* diverging line: zero tick at the centre, half-width = the route max shared with the weight bars */
+.rm-dline {
+    display: block; position: relative; width: 100%; height: 7px; flex: none;
+    background: linear-gradient(var(--grey-rule), var(--grey-rule)) center / 100% 1px no-repeat;
+}
+.rm-dline::before {
+    content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: var(--grey-dark);
+}
+.rm-dfill { position: absolute; top: 2px; height: 3px; background: var(--grey-text); }
+.rm-dfill.is-pos { left: 50%; }
+.rm-dfill.is-neg { right: 50%; }
+.rm-delta.is-none .rm-dline { background: none; border-bottom: 1px dashed var(--nodata-line); height: 4px; }
+.rm-delta.is-none .rm-dline::before { display: none; }
+.rm-l-n, .rm-n-b, .rm-n-c { border-bottom: 0; border-top: 1px solid var(--grey-rule); }
+.rm-n-b, .rm-n-c { text-align: left; padding-left: .5rem; }
+.rm-n-b .rm-dlead, .rm-n-c .rm-dlead { display: none; }
+.rm-n-b .rm-dval, .rm-n-c .rm-dval { font-weight: 500; font-size: 13px; }
+
+/* short projector screens: no extra height from the larger type or the line */
+@media (max-height: 640px) {
+    .rm .rm-cell, .rm-delta { padding-top: .25rem; padding-bottom: .25rem; }
+    .rm-rowlbl { padding: .25rem 0; }
+    .rm .rm-cell { gap: .15rem; }
+}
+
+/* narrow: two aligned columns, reporter label above each row, deltas below */
+@container (max-width: 600px) {
+    .rm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .35rem; }
+    .rm-h-b { grid-area: 1 / 1; } .rm-h-c { grid-area: 1 / 2; } .rm-h-d { display: none; }
+    .rm-l-x { grid-area: 2 / 1 / 3 / 3; } .rm-l-m { grid-area: 5 / 1 / 6 / 3; }
+    .rm [data-field="bx"] { grid-area: 3 / 1; } .rm [data-field="cx"] { grid-area: 3 / 2; }
+    .rm [data-field="bm"] { grid-area: 6 / 1; } .rm [data-field="cm"] { grid-area: 6 / 2; }
+    .rm-d-x { grid-area: 4 / 1 / 5 / 3; } .rm-d-m { grid-area: 7 / 1 / 8 / 3; }
+    .rm-l-n { grid-area: 8 / 1 / 9 / 3; } .rm-n-b { grid-area: 9 / 1; } .rm-n-c { grid-area: 9 / 2; }
+    .rm-rowlbl { flex-direction: row; gap: .35rem; align-items: baseline; padding: .5rem 0 .15rem; border-bottom: 0; }
+    .rm-who { display: block; -webkit-line-clamp: unset; }
+    .rm .rm-cell { padding: .3rem .35rem; }
+    .rm .bc-val { font-size: 13px; padding-right: .8rem; }
+    .rm-delta { flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 2px .5rem; align-items: baseline; padding: .2rem .35rem; }
+    .rm-dline { flex: 0 0 100%; }
+    .rm-n-b .rm-dline, .rm-n-c .rm-dline { flex: none; align-self: stretch; }
+    .rm-dlead { min-width: 0; overflow-wrap: anywhere; }
+    .rm-d-x, .rm-d-m { text-align: left; }
+    .rm-dlead { display: inline; }
+    .rm-n-b .rm-dlead, .rm-n-c .rm-dlead { display: inline; }
+    .rm-n-b, .rm-n-c { flex-direction: column; align-items: flex-start; padding-left: .35rem; }
+    .rm-n-b .rm-dlead, .rm-n-c .rm-dlead { display: block; }
+    .rm-l-n { padding-bottom: .1rem; }
+}
+@container (max-width: 330px) {
+    .rm .rm-cell .bc-val { font-size: 12px; padding-right: 0; }
+    .rm .rm-cell::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rm .bc-fill { animation: none; }
+}

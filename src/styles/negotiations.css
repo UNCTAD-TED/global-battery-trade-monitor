@@ -1,0 +1,193 @@
+/* Battery consultations. Use the report shell and shared InfoVis palette. */
+.ng-page{font-size:15px;line-height:1.5;padding-top:14px;overflow-wrap:anywhere}
+.ng-page :is(p,h2,h3,h4,h5,blockquote,ul,dl,dd){margin:0}
+.ng-page :is(h2,h3,h4,h5){color:var(--un-blue-darkest);line-height:1.2;letter-spacing:-.015em}
+.ng-page h1{margin:5px 0 6px}
+.ng-page h2{font-size:clamp(22px,2vw,28px)}
+.ng-page h3{font-size:19px}
+.ng-page h4{font-size:16px}
+.ng-page a,.ng-page summary,.ng-page .ng-link{color:var(--un-blue-dark);text-underline-offset:3px;font-weight:600;cursor:pointer}
+.ng-page summary{font-size:14px}
+.ng-page :focus-visible{outline:3px solid var(--un-blue);outline-offset:2px}
+.ng-page button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+.ng-page button:disabled{opacity:.5;cursor:default}
+.ng-page button.ng-link{text-decoration:underline;font-size:14px}
+.ng-page :is(.ng-action,.ng-pair-variant){display:inline-flex;align-items:center;background:var(--un-blue-dark);border-radius:0;font-size:14px;line-height:1.3;color:var(--white);padding:10px 15px;font-weight:600;text-decoration:none;transition:background .16s}
+.ng-page .ng-action:hover:not(:disabled){background:var(--un-blue-darkest)}
+.ng-page .ng-muted,.ng-deck{color:var(--grey-text)}
+.ng-page .ng-muted{font-size:14px}
+.ng-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:16px}
+.ng-guide{max-width:470px;font-size:14px;margin-top:4px}
+.ng-guide p{margin:8px 0}
+.ng-label,.ng-kicker{font-size:14px;color:var(--un-blue-dark);font-weight:650}
+.ng-kicker{font-size:14px;font-weight:500}
+.ng-tag{display:inline-block;font-size:12px;letter-spacing:0;text-transform:none;color:var(--un-blue-dark);font-weight:600;font-size:14px}
+.ng-page .ng-note{color:var(--grey-text);font-size:14px;line-height:1.5;margin:6px 0 12px}
+.ng-grid,.ng-columns{display:grid;grid-template-columns:280px minmax(0,1fr);gap:32px;align-items:start}
+.ng-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;align-items:stretch}
+.ng-comment-row:has(> :only-child){grid-template-columns:1fr}
+.ng-rail,.ng-panel,.ng-field{min-width:0}
+.ng-paper{border-top:1px solid var(--grey-rule);padding:12px 0}
+.ng-page .ng-choice{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:44px;border-left:3px solid transparent;text-align:left;padding:9px 11px;border-bottom:1px solid var(--grey-faint);font-size:14px;font-weight:500;color:var(--un-blue-darkest)}
+.ng-page .ng-choice:hover{background:var(--unblue-bg-alt)}
+.ng-page .ng-choice[aria-pressed=true]{color:var(--un-blue-dark);border-left-color:var(--un-blue);font-weight:700}
+.ng-page .ng-choice:focus-visible{outline-offset:-3px}
+.ng-count,.ng-pair-meta{font-size:12px;color:var(--grey-text);font-weight:500}
+.ng-count{white-space:nowrap}
+.ng-toolbar,.ng-comment-links{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.ng-comment .ng-kicker{justify-content:space-between}
+.ng-field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--un-blue-darkest);font-weight:600}
+.ng-page :is(input,select){font:400 14px var(--font);color:var(--grey-dark);height:42px;border-radius:4px;background:var(--white);border:1px solid var(--grey-rule);padding:0 10px;max-width:100%;min-width:0}
+.ng-pair-list,.ng-pair-record-list{list-style:none;padding:0}
+.ng-pair-rail{overflow:auto;max-height:clamp(330px,59vh,800px);border-block:1px solid var(--grey-border);scrollbar-width:thin}
+.ng-page [hidden]{display:none}
+.ng-page .ng-pair-rail .ng-choice{flex-direction:column;align-items:flex-start;gap:3px;padding-block:11px}
+.ng-comment .ng-comment-name{margin:6px 0 9px}
+.ng-pair-related h3{margin-bottom:8px;font-size:17px}
+.ng-comment-links,.ng-pair-source{font-size:14px}
+.ng-issue-picker{display:none}
+.ng-issue-group+.ng-issue-group{margin-top:26px}
+.ng-issue-group-title,.ng-pair-group summary{padding:8px 10px;background:var(--white);border-bottom:2px solid var(--un-blue)}
+.ng-issue-head .ng-title{margin-top:3px}
+.ng-issue-head .ng-issue-question{margin:9px 0 5px;font-size:18px;font-weight:500}
+.ng-issue-section,.ng-pair-related{margin-top:15px}
+.ng-comment{display:flex;flex-direction:column}
+.ng-comment .ng-kicker{line-height:1.5}
+.ng-comment .ng-comment-name{font-size:18px}
+.ng-comment-field{margin:6px 0}
+.ng-comment-summary{font-size:17px;font-weight:500;line-height:1.45}
+.ng-comment-field .ng-label{margin-bottom:3px}
+.ng-comment-locator,.ng-comment-draft{font-size:13px}
+.ng-comment .ng-excerpt{border-left:2px solid var(--grey-rule);padding-left:12px;font:italic 16px/1.5 Georgia,serif}
+.ng-comment .ng-comment-draft{margin-top:auto;padding-top:9px}
+.ng-comment-heading{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
+.ng-pair-item,.ng-pair-record{padding:8px 0;border-bottom:1px solid var(--grey-faint)}
+.ng-pair-item .ng-link{display:inline-block;min-width:195px}
+.ng-pair-group summary{position:sticky;top:0;z-index:1}
+.ng-pair-group .ng-tag{font-size:11px;padding:0}
+.ng-pair-sidebar{min-width:0}
+.ng-pair-toolbar{gap:6px;margin-bottom:10px}
+.ng-pair-sidebar .ng-pair-toolbar .ng-pair-step{font-size:13px;padding:9px 6px;border:none}
+.ng-pair-sidebar .ng-pair-step:enabled{text-decoration:underline;text-underline-offset:3px}
+.ng-page a.ng-action{padding:6px 0;color:var(--un-blue-dark);background:none;text-decoration:underline}
+.ng-page a.ng-action:hover:not(:disabled){color:var(--un-blue-text);background:none}
+.ng-page .ng-pair-content .ng-pair-head{margin-top:0}
+.ng-pair-variants{display:flex;align-items:center;gap:2px 14px;flex-wrap:wrap}
+.ng-page .ng-pair-variants .ng-toolbar{margin:0}
+.ng-page .ng-pair-variant{padding:7px 9px}
+.ng-page .ng-pair-step,.ng-page .ng-pair-variant{background:var(--white);border:1px solid var(--un-blue-lightest);color:var(--un-blue-dark);padding:8px 12px}
+.ng-page .ng-pair-step:not(:disabled):hover,.ng-page .ng-pair-variant:hover,.ng-page .ng-pair-variant[aria-pressed=true]{color:var(--white);background:var(--un-blue-dark)}
+.ng-pair-position{margin-left:auto}
+.ng-pair-head .ng-title,.ng-pair-side .ng-pair-ref{margin:5px 0}
+.ng-pair-side{border-top:3px solid var(--un-blue-light)}
+.ng-pair-side+.ng-pair-side{border-top-color:var(--un-blue-dark)}
+.ng-pair-side .ng-muted{font-weight:400}
+.ng-pair-side .ng-pair-text,.ng-draft-text{font-family:Georgia,serif;font-size:17px;line-height:1.63;margin:14px 0}
+.ng-pair-related .ng-action,.ng-pair-variants .ng-toolbar{margin:6px 0 10px}
+.ng-pair-variants .ng-toolbar{gap:6px}
+.ng-pair-name{font-size:16px}
+.ng-pair .ng-pair-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media(max-width:1010px){
+ .ng-grid{gap:18px;grid-template-columns:240px minmax(0,1fr)}
+ .ng-columns{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+ .ng-top{display:block;margin-bottom:15px}
+ .ng-guide{margin-top:10px}
+ .ng-grid{display:block}
+ .ng-issue-list{display:none}
+ .ng-issue-picker{display:flex}
+ .ng-rail{margin-bottom:18px}
+ .ng-pair-rail{max-height:28vh}
+ .ng-paper{padding:10px 0}
+ .ng-page{padding-top:14px}
+ .ng-page :is(input,select){font-size:16px}
+ .ng-pair-item .ng-link{display:block}
+ .ng-pair-position{margin-left:0}
+}
+.ng-issue-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ng-issue-bar .ng-action{padding:8px 12px}
+.ng-compact-pair,.ng-short-label{display:none}
+.ng-comment{border-top:1px solid var(--un-blue)}
+.ng-issue-head{border-bottom:1px solid var(--grey-border);padding-bottom:15px}
+.ng-issue-section .ng-pair-set{padding-top:5px}
+.ng-reference{padding-top:10px}
+.ng-page .ng-issue-section .ng-pair-set,.ng-page .ng-pair-head,.ng-page .ng-pair-variants,.ng-page .ng-pairs-caveat{margin-block:10px}
+@media(max-width:760px){
+ .ng-compact-pair{display:block;width:100%;margin:12px 0}
+ .ng-pair-rail{display:none}
+ .ng-issue-bar .ng-action{font-size:13px}
+}
+@media(min-width:1011px){
+ .ng-comment-row:has(> :nth-child(2)) .ng-comment-heading{flex-direction:column}
+ .ng-comment-row:has(> :nth-child(2)) .ng-comment{display:grid;grid-template-rows:subgrid;grid-row:span 7;row-gap:3px}
+ .ng-comment-row:has(> :nth-child(2)) .ng-comment .ng-comment-locator-field{grid-row:4}
+ .ng-comment-row:has(> :nth-child(2)) .ng-comment .ng-comment-summary-field{grid-row:3}
+ .ng-comment-row:has(> :nth-child(2)) .ng-comment .ng-comment-reason-field{grid-row:5}
+ .ng-comment-row:has(> :nth-child(2)) .ng-comment .ng-comment-excerpt-field{grid-row:6}
+ .ng-comment-row:has(> :nth-child(2)) .ng-comment .ng-comment-draft{grid-row:7}
+}
+/* The narrow paragraph picker replaces the rail. The title follows it in full. */
+.ng-pair-step-text{white-space:pre}
+@media(max-width:760px){
+  .ng-paragraphs .ng-wide-label,.ng-paragraphs .ng-pair-step-text{display:none}
+  .ng-paragraphs .ng-short-label{display:inline}
+  .ng-page .ng-pair-sidebar{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .ng-page .ng-compact-pair{flex:1 1 0;width:0;border-radius:0;margin:0;padding:0 4px;font-size:15px}
+  .ng-page .ng-pair-toolbar{flex:none;gap:4px;flex-wrap:nowrap;margin:0}
+  .ng-page .ng-pair-sidebar .ng-pair-step{font-size:18px;text-decoration:none;justify-content:center;min-height:42px;width:38px;padding:0}
+  .ng-page .ng-pair-toolbar .ng-pair-position{order:-1;text-align:center;margin:0;font-size:12px}
+  .ng-page .ng-pair-head .ng-kicker{font-size:13px;line-height:1.35}
+  .ng-page .ng-pair-head .ng-issue-bar{gap:2px 8px}
+  .ng-page .ng-pair-head .ng-title{font-size:20px;margin:3px 0}
+  .ng-page .ng-pair-head .ng-action{font-size:13px;padding:6px 0}
+  .ng-page .ng-pair-content .ng-pair-head{margin:0 0 7px}
+  .ng-page .ng-pair-content .ng-pair-variants{gap:3px 8px;margin:6px 0}
+  .ng-page .ng-pair-variant{padding:8px 10px;font-size:14px;min-height:38px}
+  .ng-page .ng-pair-variants .ng-label{font-size:13px;font-weight:500}
+  .ng-page:is(.ng-view-redline,.ng-view-paragraphs){padding-top:8px}
+  .ng-page:is(.ng-view-redline,.ng-view-paragraphs) .ng-top{margin-bottom:8px}
+  .ng-page:is(.ng-view-redline,.ng-view-paragraphs) .ng-guide{margin-top:2px}
+  .ng-page:is(.ng-view-redline,.ng-view-paragraphs) .ng-guide summary{padding-block:5px}
+  .ng-page:is(.ng-view-redline,.ng-view-paragraphs) .ng-deck{font-size:14px;line-height:1.35}
+  .ng-page:is(.ng-view-redline,.ng-view-paragraphs) h1{font-size:24px;margin:2px 0 5px}
+}
+@media(max-width:430px){
+  .ng-page .ng-pair-toolbar .ng-pair-position{width:38px;white-space:normal;text-align:center;line-height:1.2}
+  .ng-page .ng-pair-toolbar .ng-pair-step{width:34px}
+}
+@media(max-width:360px){
+  .ng-page .ng-pair-variant{font-size:13px;padding-inline:7px}
+  .ng-page .ng-compact-pair{font-size:14px}
+  .ng-page .ng-pair-sidebar:has(option:checked[data-long]){flex-wrap:wrap;gap:2px}
+  .ng-page .ng-pair-sidebar:has(option:checked[data-long]) select{flex-basis:100%}
+}
+.ng-view-issues .ng-comment-locator-field{margin-bottom:4px}
+.ng-view-issues .ng-comment-locator-field .ng-note{margin:4px 0}
+.ng-view-issues .ng-issue-bar a.ng-action{font-weight:600;text-wrap:balance}
+@media(max-width:760px){
+ .ng-view-issues .ng-deck{display:none}
+ .ng-view-issues .ng-top{margin-bottom:8px}
+ .ng-view-issues .ng-issue-bar{gap:1px 10px}
+ .ng-view-issues .ng-issue-bar a.ng-action{font-size:14px}
+ .ng-view-issues .ng-issue-head .ng-issue-question{margin-top:5px}
+ .ng-view-issues .ng-issue-head{padding-bottom:9px}
+ .ng-view-issues .ng-comment-name{margin:5px 0 1px}
+ .ng-view-issues .ng-comment-summary{font-size:16px}
+ .ng-view-issues .ng-comment-heading{gap:4px 12px}
+ .ng-view-issues .ng-comments{margin-top:10px}
+ .ng-view-issues .ng-comments>.ng-note{margin:4px 0 8px}
+}
+.ng-page .ng-pdf-ref{font-size:13px;white-space:nowrap}
+.ng-page .ng-comment-links:has(.ng-pdf-ref){gap:6px 12px}
+/* Keep the document symbol on the source line next to the bracket note. */
+.ng-symbol .read-wrap button.read-term{font-weight:inherit;line-height:inherit;padding-block:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+@media(min-width:1000px) and (max-height:700px){
+  .ng-page.ng-view-issues{padding-top:7px}
+  .ng-view-issues .ng-issue-head{padding-bottom:8px}
+  .ng-view-issues .ng-issue-head .ng-issue-question{margin-block:5px 3px}
+  .ng-view-issues .ng-issue-section{margin-top:8px}
+  .ng-view-issues .ng-comments>.ng-note{margin:3px 0 7px}
+  .ng-view-issues .ng-comment-heading+.ng-comment-name{margin:3px 0 1px}
+  .ng-view-issues .ng-comment-summary-field{margin-block:3px}
+}

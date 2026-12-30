@@ -1,0 +1,114 @@
+/* Attachments share the consultation shell. Keep one page scroll for text and sources. */
+.ng-view-library .ng-top{align-items:baseline;margin-bottom:12px}
+.ng-view-library .ng-guide{margin:0}
+.ng-view-library h1{margin:0}
+.ng-library{font-size:14px;line-height:1.42;--lib-space:clamp(14px,1.5vw,24px)}
+.ng-library-toolbar,.lib-applied,.lib-head,.lib-pager,.lib-links{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.ng-library-search{position:relative;flex:1 1 360px}
+.ng-library-search::before,.ng-library-search::after{content:'';position:absolute;pointer-events:none;color:var(--un-blue-dark)}
+.ng-library-search::before{width:13px;height:13px;left:14px;top:13px;border:2px solid;border-radius:50%;box-sizing:border-box}
+.ng-library-search::after{width:8px;height:2px;left:24px;top:26px;transform:rotate(45deg);background:currentColor}
+.ng-library-search input[type=search]{width:100%;border-radius:0;padding-left:40px;height:44px;font-size:16px}
+.ng-library .ng-link,.ng-library .lib-toggle{min-height:36px}
+.ng-library .lib-toggle,.ng-library .lib-apply,.ng-library .lib-back{display:none}
+.lib-hint,.lib-scope,.ng-library .lib-summary,.lib-locator,.lib-caution,.lib-untagged,.lib-description{font-size:13px;color:var(--grey-text)}
+.lib-applied:not(:empty){margin-top:8px;gap:6px}
+.ng-library .lib-chip,.ng-library .lib-toggle,.ng-library .lib-step{padding:5px 10px;font-weight:600;border:1px solid var(--grey-rule);color:var(--un-blue-dark)}
+.ng-library .lib-chip:hover,.ng-library .lib-step:enabled:hover,.ng-library .lib-toggle[aria-expanded=true]{background:var(--unblue-bg);border-color:var(--un-blue-dark)}
+.lib-grid{display:grid;grid-template-columns:minmax(180px,18%) minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:0 var(--lib-space);margin-top:16px;border-top:2px solid var(--un-blue-dark)}
+.lib-filters{padding-top:15px;min-width:0}
+.lib-field,.lib-filters legend{display:block;padding:0;color:var(--un-blue-darkest);font-size:14px;font-weight:650}
+.lib-field select{width:100%;margin-top:6px;border-radius:0;height:38px}
+.lib-filters fieldset,.lib-extra{min-width:0;border:0;border-top:1px solid var(--grey-border);padding:10px 0 0;margin:10px 0 0}
+.lib-filters legend{float:left;width:100%;margin-bottom:2px}
+.lib-filters .lib-option{display:grid;width:100%;grid-template-columns:1fr auto;gap:4px 8px;min-height:33px;align-items:center;padding:5px 4px 5px 6px;text-align:left;border-left:3px solid transparent}
+.lib-filters .lib-option[aria-pressed=true]{border-color:var(--un-blue-dark);font-weight:650;background:var(--unblue-bg);color:var(--un-blue-darkest)}
+.lib-option:enabled:hover{background:var(--unblue-bg-alt)}
+.lib-num{font-weight:600;font-variant-numeric:tabular-nums;color:var(--un-blue-darkest)}
+.lib-bar{display:block;background:var(--grey-faint);grid-column:1/-1}
+.lib-bar i{display:block;height:4px;background:var(--un-blue)}
+.lib-option[aria-pressed=true] i{background:var(--un-blue-dark)}
+.lib-extra{display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer}
+.lib-extra input[type=checkbox]{margin:1px 0;accent-color:var(--un-blue-dark);width:17px;height:17px;flex:none}
+.lib-list{padding:6px var(--lib-space) 0;border-inline:1px solid var(--grey-border);align-self:stretch}
+.lib-head,.lib-pager{justify-content:space-between}
+.lib-head{margin-bottom:4px}
+.lib-head .ng-library-status{font-size:clamp(17px,1.5vw,21px)}
+.lib-list :is(.lib-scope,.lib-alert){margin:0 0 9px}
+.lib-results{width:100%;border-collapse:collapse;table-layout:fixed}
+.lib-results th,.lib-results td{padding:8px 5px;border-bottom:1px solid var(--grey-border);text-align:left;vertical-align:top}
+.lib-results th{background:var(--unblue-bg);color:var(--un-blue-darkest);font-weight:600;font-size:13px}
+.lib-results :is(th,td):first-child{width:47%;padding-left:10px}
+.lib-results :is(th,td):last-child{width:max(18%,82px);text-align:right;padding-right:8px}
+.lib-results tbody tr{cursor:pointer}
+.lib-results tbody tr:hover{background:var(--unblue-bg-alt)}
+.lib-results tr:has([aria-pressed=true]){background:#e6f3fa;box-shadow:inset 4px 0 var(--un-blue-dark)}
+.lib-results .ng-library-item{display:block;width:100%;text-align:left;color:var(--un-blue-darkest);font-weight:600;overflow-wrap:anywhere}
+.lib-results .ng-library-item[aria-pressed=true]{font-weight:750}
+.lib-results small{display:block;font-size:12px;margin-top:2px;color:var(--grey-text)}
+.lib-results .lib-reason{color:var(--un-blue-dark);font-weight:600}
+.lib-pager{margin:12px 0;font-variant-numeric:tabular-nums}
+.lib-pager select{border-radius:0;height:38px;padding-inline:8px;color:var(--un-blue-darkest);cursor:pointer}
+.lib-pager .lib-step{min-width:44px;min-height:38px;font-size:18px}
+.ng-library-empty{padding:16px 0}
+.ng-library-empty h3{margin-bottom:8px}
+.ng-library .lib-summary{border-top:1px solid var(--grey-border);margin:16px 0 0;padding-top:12px}
+.ng-library-detail{position:sticky;top:0;padding-top:14px;min-width:0;background:var(--white)}
+.ng-library-detail-top{font-size:13px;color:var(--grey-text)}
+.ng-library-detail .ng-title{margin:4px 0 6px;line-height:1.15}
+.ng-library-detail .lib-description{font-size:14px;margin-bottom:3px}
+.lib-links{margin:14px 0}
+.ng-library a.ng-action,.ng-library .lib-apply{background:var(--un-blue-dark);color:var(--white);padding:11px 14px;text-decoration:none;font-weight:600}
+.ng-library a.ng-action:hover:not(:disabled),.ng-library .lib-apply:hover{background:var(--un-blue-darkest);color:var(--white)}
+.ng-library .lib-section{border-top:1px solid var(--grey-border);padding:14px 0}
+.lib-section h3{font-size:17px;margin-bottom:8px}
+.lib-section h3 a{text-decoration:underline;text-decoration-color:var(--un-blue-light)}
+.lib-section h3 a:hover{text-decoration-color:currentColor}
+.lib-note+.lib-note{margin-top:12px}
+.lib-note .lib-label{color:var(--grey-text);font-size:13px;margin:8px 0 4px}
+.lib-note blockquote{font:18px/1.5 Georgia,serif;color:var(--un-blue-darkest);margin-bottom:6px}
+.ng-library mark{background:#ffebbc;color:inherit}
+.lib-pairs,.lib-note details,.lib-note details p,.lib-section details,.lib-section details p{margin-top:8px}
+.lib-pairs{display:grid;gap:4px}
+.ng-library-detail :is(.lib-caution,.lib-untagged){margin:8px 0 12px}
+.lib-section>.lib-note,.lib-section dl{margin-top:12px}
+.lib-section dl>div{display:grid;grid-template-columns:35% 1fr;gap:6px;padding:3px 0;font-size:13px}
+.lib-section dt{color:var(--grey-text)}
+.ng-library-plain{list-style:none;padding:0}
+@media(max-width:1100px){
+ .lib-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+ .lib-list{border-left:0;padding-left:0}
+ .ng-library .lib-toggle{display:block;min-height:44px}
+ .lib-hint{order:5;width:100%}
+ .lib-filters{display:none}
+ .filtering .lib-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;grid-column:1/-1;align-items:start;border-bottom:1px solid var(--grey-border);padding-bottom:12px}
+ .lib-filters .lib-apply{display:block;align-self:end}
+ .lib-filters .lib-option{min-height:40px}
+}
+@media(max-width:780px){
+ .ng-view-library .ng-top{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+ .ng-view-library .ng-top h1{font-size:24px}
+ .ng-library-toolbar{gap:4px 12px}
+ .ng-library-search{flex:1 1 60%}
+ .lib-hint{order:1;flex:1 1 100%;text-wrap:balance}
+ .ng-library-toolbar .ng-link{order:2}
+ .lib-grid{display:block;margin-top:6px}
+ .lib-list{padding:4px 0 0;border:0}
+ .ng-library:not(.reading) .ng-library-detail,.ng-library.reading :is(.ng-library-toolbar,.lib-applied,.lib-list,.lib-filters,.lib-summary){display:none}
+ .ng-library-detail{position:static;padding-top:0}
+ .ng-library .lib-back{display:block;margin:3px 0 6px;min-height:40px}
+ .ng-library .lib-step{min-height:44px}
+ .lib-results .ng-library-item{text-decoration:underline;text-decoration-color:var(--un-blue-light);text-underline-offset:3px}
+ .lib-field select{font-size:16px}
+}
+@media(max-width:540px){
+ .filtering .lib-filters{display:block}
+ .lib-filters .lib-apply{margin-top:12px;width:100%}
+ .lib-results :is(th,td){font-size:13px;padding:9px 3px}
+ .lib-results :is(th,td):first-child{width:41%;padding-left:7px}
+ .lib-results :is(th,td):last-child{width:max(21%,70px);padding-right:3px}
+ .lib-results .ng-library-item{font-size:14px}
+ .lib-head{gap:6px}
+ .ng-library .ng-link{font-size:13px}
+ .ng-library .lib-toggle{padding-inline:7px}
+}

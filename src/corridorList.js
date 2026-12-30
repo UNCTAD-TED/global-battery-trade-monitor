@@ -1,5 +1,6 @@
 import { CONFIG, STATE, fmtMetric, flowVal } from './config.js';
 import { DataLoader } from './dataLoader.js';
+import { economyFlag } from './economyFlag.js';
 import { motionOn, MS } from './motion.js';
 import { EASE_CSS } from './transitions.js';
 import { Timeline } from './timeline.js';
@@ -54,17 +55,17 @@ export const CorridorList = {
         const ivs = flows.map(d => DataLoader.interval(d));
         const max = Math.max(flows.length ? val(flows[0]) : 1, ...ivs.filter(Boolean).map(v => v[1]));
         const name = iso => STATE.countryNames[iso] || iso;
-        const unit = STATE.metric === 'weight' ? 'tonnes' : 'USD';
+        const unit = STATE.metric === 'weight' ? 'weight' : 'US dollars';
         const topn = CONFIG.topN.options.map(n => `<button class="btn-toggle ${STATE.topN === n ? 'active' : ''}" data-ctl="topn" data-val="${n}" type="button" aria-pressed="${STATE.topN === n}" aria-label="Show ${n} flows">${n}</button>`).join('');
         const sel = STATE.selectedCountry;
-        // with an economy open, the list starts folded under the economy panel (user, 2026-11-05: the partners were
-        // listed three times); one click opens it, and the choice is kept while the page is open
+        // with an economy open, the list starts folded under the economy panel.
+        // One click opens it, and the choice is kept while the page is open.
         const folded = !!sel && !this._open;
         const titleTxt = `${flows.length ? `${flows.length} largest flows` : 'No flows'}${sel ? ` touching ${name(sel)}` : ''}`;
         this.el.classList.toggle('cl-folded', folded);
         const head = `<div class="cl-head">
               <div><h3 class="cl-title">${sel ? `<button class="cl-fold-btn" type="button" aria-expanded="${!folded}" aria-controls="cl-rows">${titleTxt}</button>` : titleTxt}</h3>
-              <span class="cl-sub">${unit} &middot; exporter &rarr; importer (ISO codes; point for names) &middot; on the map</span></div>
+              <span class="cl-sub">Exporter &rarr; importer &middot; ${unit}<br>† Importer’s report</span></div>
               <div class="tb-seg cl-topn" role="group" aria-label="Number of flows">${topn}</div>
             </div>`;
         if (!flows.length) {
@@ -82,7 +83,7 @@ export const CorridorList = {
             return `<div class="${cls}" data-key="${key}" role="listitem" title="${name(d.e)} → ${name(d.i)}${dag ? ' — ' + CONFIG.daggerNote : ''}${est ? ' — estimate' : ''}">
                 <button class="cl-main" type="button" aria-pressed="${STATE.highlightPair === key}" aria-label="${k + 1}. ${name(d.e)} to ${name(d.i)}, ${fmtMetric(val(d))}${dag ? ', reported by the importer' : ''}${est ? ', estimate' : ''}. Highlight on the map">
                   <span class="cl-rank">${k + 1}</span>
-                  <span class="cl-pair"><b>${d.e}</b> &rarr; <b>${d.i}</b>${dag ? '<sup class="dag">†</sup>' : ''}${est ? '<sup class="est-badge est-mini" title="Estimate (see Methodology)">est</sup>' : ''}</span>
+                  <span class="cl-pair"><b>${economyFlag(d.e)}${d.e}</b> &rarr; <b>${economyFlag(d.i)}${d.i}</b>${dag ? '<sup class="dag">†</sup>' : ''}${est ? '<sup class="est-badge est-mini" title="Estimate (see Methodology)">est</sup>' : ''}</span>
                   <span class="cl-bar-wrap"><span class="cl-bar fc-${d.fc}" style="width:${pct.toFixed(1)}%"></span>${whisker}</span>
                   <span class="cl-val">${est ? '≈' : ''}${fmtMetric(val(d))}</span>
                 </button>
@@ -91,7 +92,7 @@ export const CorridorList = {
         }).join('');
         const nDag = flows.filter(d => d.src === 'm').length;
         const nEst = flows.filter(d => DataLoader.isEst(d)).length;
-        const twin = STATE.view === 'map' && STATE.basis !== 'estimated' ? '<div class="cl-foot">Select a flow to highlight it on the map; › opens its history, with both reports.</div>' : '';
+        const twin = STATE.view === 'map' && STATE.basis !== 'estimated' ? '<div class="cl-foot">Select a flow to highlight it. Use › to compare both reports over time.</div>' : '';
         const foot = twin + (nDag ? `<div class="cl-foot"><sup class="dag">†</sup> ${CONFIG.daggerNote}.</div>` : '')
             + (nEst ? `<div class="cl-foot"><span class="est-badge">est.</span> Experimental estimate; the line marks the 90% interval. See Methodology.</div>` : '');
         const prev = this._pct || new Map(), prevRank = this._rank || new Map();

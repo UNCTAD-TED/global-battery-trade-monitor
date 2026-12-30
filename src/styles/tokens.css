@@ -38,3 +38,17 @@
   --rg-asia:var(--un-blue-dark); --rg-europe:var(--un-blue); --rg-americas:var(--un-blue-light); --rg-africa:var(--un-green); --rg-oceania:var(--un-yellow);   /* story: region of the exporter */
   --bg-m:var(--un-blue-dark); --bg-x:var(--un-blue-light);                                     /* story: Bangladesh, imports / exports */
 }
+
+/* Home comparison on a dark ocean */
+:root {
+  --intro-ocean:#062441; --intro-deep:#031c34; --intro-sea:#0b3256;
+  --intro-land:#20557c; --intro-active:#317ba3; --intro-line:#356487;
+  --intro-cyan:#62d8ff; --intro-gold:#ffca5b; --intro-text:#c0d9ef;
+}
+
+/* Redline ink, highlight and change navigation */
+:root {
+  --rl-old:#952144; --rl-old-bg:#ffe7ed;
+  --rl-new:#006746; --rl-new-bg:#d8f5e9;
+  --rl-selected:#a46600; --rl-selected-bg:#fff4cf;
+}
